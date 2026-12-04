@@ -2,7 +2,7 @@
 
 > 欢迎大家提建议，一起维护该模板！
 
-东华大学（Donghua University，民间爱称“拉面大学”🍜）非官方学术汇报与答辩 LaTeX Beamer 模板（v1.0，基于 [3000ye/dhuBeamer](https://github.com/3000ye/dhuBeamer) 深度重构与重新设计；LaTeX 主题调用名仍为 `\usetheme{dhuBeamer}`）。
+东华大学（Donghua University，民间爱称“拉面大学”🍜）非官方学术汇报与答辩 LaTeX Beamer 模板；LaTeX 主题调用名 `\usetheme{dhuBeamer}`）。
 
 ![样式总览](docs/style-preview.png)
 
@@ -146,7 +146,7 @@ sudo mktexlsr
 
 ## 参考与致谢
 
-- [3000ye/dhuBeamer：东华大学学术汇报 PPT 模板](https://github.com/3000ye/dhuBeamer)
+- [3000ye/dhuBeamer：东华大学学术汇报 PPT 模板](https://github.com/3000ye/dhuBeamer) ：基于该项目重构加一定的设计，感谢！
 - [lixinthesis | MathICU](https://mathicu.github.io/lixinthesis/)
 - [SJTUBeamer](https://github.com/sjtug/SJTUBeamer)
 - [PKU-Beamer-Template](https://www.overleaf.com/latex/templates/bei-da-zhong-wen-mo-ban-pku-beamer-template/kfxpbtzrqhrn)
