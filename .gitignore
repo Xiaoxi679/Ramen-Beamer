@@ -1,0 +1,38 @@
+*.aux
+*.log
+*.nav
+*.snm
+*.toc
+*.synctex.gz
+*.out
+*.bbl
+*.blg
+*.idx
+*.ind
+*.lof
+*.lot
+*.acn
+*.acr
+*.alg
+*.glg
+*.glo
+*.gls
+*.fls
+*.vrb
+*.fdb_latexmk
+
+# 回归测试产物（tests/options.tex 从根目录编译时输出到根目录）
+options.pdf
+
+# CTAN 打包产物
+ctan/
+beamertheme-dhuBeamer.zip
+
+# 本地调研与渲染目录（第三方源码、参考资料与验收截图，不入库）
+.research/
+_research_metropolis.dir/
+.render/
+refer/
+design-scratch/
+
+.DS_Store

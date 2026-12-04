@@ -1,0 +1,346 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% dhuBeamer —— 外部主题 (Outer Theme)
+% v2.3 设计（在 v2.2 基础上）：
+%   - 页头栅格统一：徽标左缘 = 版心边距，标题紧随徽标（长度定义在父主题）；
+%     内容页与红底页（目录页）共用同一套页头绘制 \dhubeamer@header
+%   - 标题条高度以“实测标题盒”为基准：v2.2 的 0.72cm 阈值在 ctex 下恒被超过
+%     （\Large 行高 22pt），0.95cm 分支实际是死代码
+%   - 封面重排：标题区从右上 LOGO 下缘之下开始，长标题不再与 LOGO 相撞
+%   - minimal 样式：副标题并入标题盒，多行标题 + 副标题不再重叠
+% v2.1 设计：
+%   - 选项：progressbar（none/foot/frametitle）、numbering（none/counter/fraction）、
+%     titlestyle（bar/minimal）、alignment（top/center）
+%   - [standout] 帧选项；标题页 / 结尾页不计入帧号
+%   - 修正 beamer [c] 居中偏高；静态资源统一裸文件名引用
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\ProvidesPackage{beamerouterthemedhuBeamer}[2026/11/25 v2.3 dhuBeamer outer theme]
+
+\RequirePackage{etoolbox}
+\RequirePackage{pgfopts}
+\RequirePackage{tikz}
+
+% 单独使用本子主题时的兜底接口（完整主题下父主题已提供真实现）
+\providecommand{\setBackground}[1]{}
+\providecommand{\@dhuprogressbar}{}
+\providecommand{\dhubeamer@setprogress}[1]{}
+\providecommand{\dhubeamer@progresswd}{0pt}
+\providecommand{\dhuSerif}{}
+\providecommand{\dhubeamer@margin}{1cm}
+\providecommand{\dhubeamer@titlex}{2.04cm}
+\providecommand{\dhubeamer@badgeH}{0.68cm}
+\providecommand{\dhubeamer@badge}{}
+\providecommand{\dhubeamer@logotop}{}
+
+%%%%%%%%%%%%%%%% 选项：progressbar = none | foot | frametitle %%%%%%%%%%%%%%%%%
+\newif\ifdhubeamer@prog@foot
+\newif\ifdhubeamer@prog@ft
+\pgfkeys{
+    /dhubeamer/outer/progressbar/.cd,
+    .is choice,
+    none/.code={\dhubeamer@prog@footfalse\dhubeamer@prog@ftfalse},
+    foot/.code={\dhubeamer@prog@foottrue\dhubeamer@prog@ftfalse},
+    frametitle/.code={\dhubeamer@prog@footfalse\dhubeamer@prog@fttrue},
+}
+
+%%%%%%%%%%%%%%%% 选项：numbering = none | counter | fraction %%%%%%%%%%%%%%%%%%
+\newcommand{\dhubeamer@framenumber}{\insertframenumber\,/\,\inserttotalframenumber}
+\pgfkeys{
+    /dhubeamer/outer/numbering/.cd,
+    .is choice,
+    none/.code=\renewcommand{\dhubeamer@framenumber}{},
+    counter/.code=\renewcommand{\dhubeamer@framenumber}{\insertframenumber},
+    fraction/.code=\renewcommand{\dhubeamer@framenumber}%
+        {\insertframenumber\,/\,\inserttotalframenumber},
+}
+
+%%%%%%%%%%%%%%%% 选项：alignment = top | center %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% beamer 类默认将帧内容垂直居中（beamer.cls 里 \ExecuteOptionsBeamer{c}），
+% 内容少的页正文会悬在页面中部（用户批注"排版太下去了"）。
+% v2.2 起主题默认改为顶端对齐：正文紧跟标题区，与校内教师模板一致；
+% 需要居中观感可选 center，或单帧用 [c]。
+\pgfkeys{
+    /dhubeamer/outer/alignment/.cd,
+    .is choice,
+    top/.code={\beamer@centeredfalse},
+    center/.code={\beamer@centeredtrue},
+}
+
+%%%%%%%%%%%%%%%% 选项：titlestyle = bar | minimal %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%   bar     —— 通栏锦缎红条 + 白色粗标题 + 白色徽标（默认，报告/宣传风）
+%   minimal —— 左侧红色粗竖条 + 深墨粗标题 + 右上校徽校名组合（答辩学术风，
+%              参考校内教师常用模板的白底极简样式；暗色模式自动换白色 LOGO）
+% 红底页（目录页）不区分两种样式，一律用“红底白字”页头。
+\newif\ifdhubeamer@tsminimal
+\pgfkeys{
+    /dhubeamer/outer/titlestyle/.cd,
+    .is choice,
+    bar/.code={\dhubeamer@tsminimalfalse},
+    minimal/.code={\dhubeamer@tsminimaltrue},
+}
+
+% 右上角校徽校名组合 \dhubeamer@logotop 与页头白色徽标 \dhubeamer@badge
+% 是子主题共用的素材宏，v2.3 起定义在父主题（内部主题的分栏 / 面板目录页也要用）。
+% dhuBadgeRed.png 为透明底高分辨率红校徽素材（自 VI 稿圆形蒙版抠出），留作他用
+
+% 标题区文字：标题 + 可选副标题。#1 = 标题颜色，#2 = 排版宽度，#3 = 副标题颜色。
+% “测量”与“绘制”共用同一个盒子（\usebox 复用，不重复排版）。
+% 颜色必须在这里显式给足：盒子里的颜色在排版时就固定了，
+% 绘制时再套节点颜色是不起作用的。
+\newsavebox{\dhubeamer@titlebox}
+\newsavebox{\dhubeamer@minimal@logobox}
+\newcommand{\dhubeamer@minimal@axis}{\dimexpr-0.5cm-0.5\dhubeamer@titleline\relax}
+\newlength{\dhubeamer@titleht}
+\newcommand{\dhubeamer@measuretitle}[3]{%
+    \sbox{\dhubeamer@titlebox}{%
+        #1%
+        \parbox{\dimexpr#2\relax}{%
+            \raggedright
+            \usebeamerfont{frametitle}\strut\insertframetitle\strut\par
+            \ifx\insertframesubtitle\@empty\else
+                \nointerlineskip\vspace*{1pt}%
+                {#3\usebeamerfont{framesubtitle}\strut\insertframesubtitle\strut}\par
+            \fi}}%
+    \setlength{\dhubeamer@titleht}{\dimexpr\ht\dhubeamer@titlebox+\dp\dhubeamer@titlebox\relax}%
+}
+
+% 单行标题的行高（随文档类的字号表变化：ctexbeamer 下 \Large 为 22pt）。
+% 它决定“标题首行”的固定位置：有无副标题、标题是否换行，首行都不上下跳动
+\newlength{\dhubeamer@titleline}
+\AtBeginDocument{%
+    \sbox{\@tempboxa}{\parbox{1cm}{\raggedright\usebeamerfont{frametitle}\strut\par}}%
+    \setlength{\dhubeamer@titleline}{\dimexpr\ht\@tempboxa+\dp\@tempboxa\relax}}
+% 标题条高度：标题盒高度 + 上下各 0.21cm 留白
+\newlength{\dhubeamer@barheight}
+\newlength{\dhubeamer@barpad}
+\setlength{\dhubeamer@barpad}{0.42cm}
+
+% 强调色（minimal 竖条 / 标题区进度线共用）：亮=锦缎红 / 暗=风帆黄（红在深灰底上不可见）
+\newcommand{\dhubeamer@accentcolor}{\ifdhubeamer@dark dhuSailYellow\else dhuDemaskRed\fi}
+
+% 页头绘制（内容页与红底页共用）。#1 = 标题条填充色，留空则不画底色。
+% 顶对齐：标题盒从条顶下 0.21cm 处开始，副标题 / 换行向下生长，
+% 因此标题首行（和与它同心的徽标）在所有页面上位置一致。
+\newcommand{\dhubeamer@header}[1]{%
+    \dhubeamer@setprogress{\paperwidth}%
+    \begin{tikzpicture}[remember picture, overlay]
+        \ifstrempty{#1}{}{%
+            \fill[#1] (current page.north west)
+                rectangle ([yshift=-\dhubeamer@barheight]current page.north east);}%
+        \node[anchor=west, inner sep=0pt] at
+            ([xshift=\dhubeamer@margin,
+              yshift=\dimexpr-0.5\dhubeamer@barpad-0.5\dhubeamer@titleline\relax]current page.north west)
+            {\dhubeamer@badge};
+        \node[anchor=north west, text=white, inner sep=0pt] at
+            ([xshift=\dhubeamer@titlex, yshift=-0.5\dhubeamer@barpad]current page.north west)
+            {\usebox{\dhubeamer@titlebox}};
+        \ifstrempty{#1}{}{\ifdhubeamer@prog@ft
+            % 进度条挂载到标题条下沿：风帆黄细线（红底上的高亮色）
+            \fill[dhuSailYellow]
+                ([yshift=-\dhubeamer@barheight]current page.north west)
+                rectangle ([xshift=\dhubeamer@progresswd,
+                            yshift={\dimexpr-\dhubeamer@barheight+0.05cm\relax}]%
+                           current page.north west);
+        \fi}%
+    \end{tikzpicture}%
+}
+
+% 帧流固有开销补偿：beamer 在标题区前后注入空行与间距（标题盒后 \vskip0.25em、
+% 帧顶 topskip、帧首空 \vbox{}\par 的整行高度等，合计约 1.05cm），
+% 负向抵消后正文的“视觉间隙”才真正等于模板预留值（标定方法见 tests）
+\newlength{\dhubeamer@flowfix}
+\setlength{\dhubeamer@flowfix}{-1.05cm}
+
+% 正文起始预留 = 标题区下沿 + 0.3cm 视觉间隙
+\newcommand{\dhubeamer@reservebody}[1]{\vspace*{\dimexpr#1+0.3cm+\dhubeamer@flowfix\relax}}
+
+\setbeamertemplate{frametitle}{%
+    \ifdhubeamer@redbg
+        % —— 红底页（目录页）：不画底色，白字直接浮排在纹样上 ——
+        \dhubeamer@measuretitle{\color{white}}%
+            {\paperwidth-\dhubeamer@titlex-\dhubeamer@margin}%
+            {\color{white!88!dhuDemaskRed}}%
+        \setlength{\dhubeamer@barheight}{\dimexpr\dhubeamer@titleht+\dhubeamer@barpad\relax}%
+        \dhubeamer@header{}%
+        \dhubeamer@reservebody{\dhubeamer@barheight}%
+    \else\ifdhubeamer@tsminimal
+        % —— minimal：白底极简学术风（左粗竖条 + 深墨标题 + 右上校徽校名）——
+        % 以版心右缘为基准，扣除当前 LOGO 实测宽度和间隙。
+        \sbox{\dhubeamer@minimal@logobox}{\dhubeamer@logotop}%
+        \dhubeamer@measuretitle{\usebeamercolor[fg]{normal text}}%
+            {\paperwidth-2\dhubeamer@margin-\wd\dhubeamer@minimal@logobox-0.4cm}%
+            {\usebeamercolor[fg]{framesubtitle}}%
+        \dhubeamer@setprogress{\paperwidth}%
+        \begin{tikzpicture}[remember picture, overlay]
+            % 粗竖条与 LOGO 共用首行中轴；换行和副标题不改变中轴位置。
+            \node[anchor=west, inner sep=0pt, outer sep=0pt, text=\dhubeamer@accentcolor] at
+                ([xshift=0.55cm, yshift=\dhubeamer@minimal@axis]current page.north west)
+                {\rule{0.16cm}{0.56cm}};
+            % 标题 + 副标题（同一盒子，副标题自然跟在标题之下）
+            \node[anchor=north west, inner sep=0pt] at
+                ([xshift=\dhubeamer@margin, yshift=-0.5cm]current page.north west)
+                {\usebox{\dhubeamer@titlebox}};
+            % 右上校徽校名组合（亮红 / 暗白自动切换）
+            \node[anchor=east, inner sep=0pt, outer sep=0pt] at
+                ([xshift=-\dhubeamer@margin, yshift=\dhubeamer@minimal@axis]current page.north east)
+                {\usebox{\dhubeamer@minimal@logobox}};
+            \ifdhubeamer@prog@ft
+                % 进度条挂载到标题区下沿：细线（颜色随明暗模式）
+                \fill[\dhubeamer@accentcolor]
+                    ([yshift={\dimexpr-0.5cm-\dhubeamer@titleht-0.12cm\relax}]current page.north west)
+                    rectangle ++(\dhubeamer@progresswd,0.05cm);
+            \fi
+        \end{tikzpicture}%
+        % 标题盒顶在 0.5cm 处；正文从标题盒下沿 + 0.25cm 起排
+        \vspace*{\dimexpr0.5cm+\dhubeamer@titleht+0.25cm+\dhubeamer@flowfix\relax}%
+    \else
+        % —— bar：通栏锦缎红条（默认）——
+        \dhubeamer@measuretitle{\color{white}}%
+            {\paperwidth-\dhubeamer@titlex-\dhubeamer@margin}%
+            {\color{white!88!dhuDemaskRed}}%
+        \setlength{\dhubeamer@barheight}{\dimexpr\dhubeamer@titleht+\dhubeamer@barpad\relax}%
+        \dhubeamer@header{dhuDemaskRed}%
+        \dhubeamer@reservebody{\dhubeamer@barheight}%
+    \fi\fi
+    \par
+}
+
+% 设置标题页模板：红纹样底，左对齐白色衬线大标题，作者信息沉底
+% v2.3：标题区从右上 LOGO 之下开始（LOGO 顶距 0.8cm、高约 1.3cm）。
+% 此前标题与 LOGO 同处一行且标题未限宽，标题稍长就会压到校徽上。
+\newcommand{\dhubeamer@logocorner}{%
+    \begin{tikzpicture}[remember picture, overlay]
+        \node[anchor=north east, inner sep=0pt] at
+            ([xshift=-\dhubeamer@margin, yshift=-0.8cm]current page.north east)
+            {\includegraphics[width=0.3\textwidth]{dhuLogoNameWhite.png}};
+    \end{tikzpicture}%
+}
+% 顶部留白可收缩：标题换行到两三行时自动上移（下限 1.6cm，仍在 LOGO 下缘之下），
+% 不至于把作者信息挤出页面
+\setbeamertemplate{title page}{
+    \vspace*{2.6cm minus 1cm}
+    {\dhuSerif\usebeamerfont{title}\usebeamercolor[fg]{title}%
+     \raggedright\inserttitle\par}
+    \vspace*{0.9em}
+    {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}%
+     \raggedright\insertsubtitle\par}
+    \vfill
+    \usebeamerfont{author}\usebeamercolor[fg]{author}\insertauthor\par
+    \vspace*{0.4em}
+    \usebeamerfont{institute}\usebeamercolor[fg]{institute}\insertinstitute\par
+    \vspace*{0.4em}
+    \usebeamerfont{date}\usebeamercolor[fg]{date}\insertdate\par
+    % 底部留白与左右边距一致，作者信息不再悬在页面中部（内容过高时让出 0.5cm）
+    \vspace*{0.75cm minus 0.5cm}
+    \dhubeamer@logocorner
+}
+
+% 重写 maketitle 命令（v2.1：封面不计入帧号）
+\renewcommand{\maketitle}{
+    \begingroup
+        \setBackground{red}
+        \begin{frame}[plain, noframenumbering]
+            \titlepage
+        \end{frame}
+    \endgroup
+
+    % 开启页脚
+    \footlinecolor{dhuDemaskRed}
+}
+
+%%%%%%%%%%%%%%%% [standout] 帧选项：红纹样满铺 + 垂直居中 %%%%%%%%%%%%%%%%%%%%%
+% 用于全屏大字页（关键结论、致谢等）；等效 metropolis 的 standout 帧。
+% 实现说明：帧选项的 key 处理器在 frame 分组之外执行，直接改背景会泄漏到后续页，
+% 因此采用 metropolis 的配对方案：处理器内 \begingroup，\endgroup 前插到
+% \beamer@reseteecodes（beamer 在每页结束时必经的出口，beamerbaseframe.sty）。
+\newif\ifdhubeamer@standout
+\define@key{beamerframe}{standout}[true]{%
+    \setkeys{beamerframe}{c, plain, noframenumbering}%
+    \dhubeamer@standouttrue
+    \begingroup
+    \setBackground{red}%
+}
+% 注意顺序：必须先 \endgroup 再清标志（与 metropolis 一致）。
+% 若在组内清标志，出组后会回滚为 true，后续帧被二次 \endgroup 破坏。
+\pretocmd{\beamer@reseteecodes}{%
+    \ifdhubeamer@standout
+        \endgroup
+        \dhubeamer@standoutfalse
+    \fi
+}{}{\PackageError{beamerouterthemedhuBeamer}{%
+    Failed to patch \string\beamer@reseteecodes; [standout] frames unsupported}}
+
+% 增加结尾页：官方红纹样底 + 白色衬线大字（v2.1 起基于 [standout] 帧实现）
+% 参数留空时默认显示“感谢聆听”；长文本限制在版心宽度的 90% 内自动换行
+\newcommand{\makebottom}[1]{
+    \begin{frame}[standout]
+        \centering
+        \vfill
+        {\dhuSerif\Huge\usebeamercolor[fg]{title}%
+         \parbox{\dimexpr0.9\textwidth\relax}{\centering\ifstrempty{#1}{感谢聆听}{#1}\par}}\par
+        \vspace*{2.2em}
+        \usebeamerfont{author}\usebeamercolor[fg]{author}\insertauthor\par
+        \vspace*{0.6em}
+        \usebeamerfont{date}\usebeamercolor[fg]{date}\insertdate\par
+        \vfill
+
+        % 与标题页呼应：右上白色校名
+        \dhubeamer@logocorner
+    \end{frame}
+}
+
+% 不显示 导航符 navigation symbols
+\setbeamertemplate{navigation symbols}{}
+
+% 页脚信息：极简一行（短作者 · 短标题），页码格式由 numbering 选项控制。
+% 用短标题是 beamer 页脚的惯例：未给 \title[短标题]{...} 时它回落为完整标题，
+% 过长会把页码挤掉 —— 所以再包一层“放不下就等比缩小”，宁可小也不重叠
+\newcommand{\dhubeamer@fitfoot}[1]{%
+    \sbox{\@tempboxa}{#1}%
+    \ifdim\wd\@tempboxa>\dimexpr\textwidth-2cm-8em\relax
+        \resizebox{\dimexpr\textwidth-2cm-8em\relax}{!}{\usebox{\@tempboxa}}%
+    \else
+        \usebox{\@tempboxa}%
+    \fi
+}
+\newcommand{\@footlineInfo}{
+    \insertshortauthor \enspace$\cdot$\enspace \dhubeamer@fitfoot{\insertshorttitle}
+}
+\newcommand{\@footlinepayoff}{\@footlineInfo}
+\newcommand{\footlinepayoff}[1]{\renewcommand{\@footlinepayoff}{#1}}
+
+% 定义 footline 内容及格式：浅灰小字 + 可选页码 + 可选进度条（foot 挂载点）
+\setbeamertemplate{footline}{%
+    \ifstrempty{\@footlinepayoff}{}{%
+        \vbox{%
+            \hbox to \textwidth{%
+                \usebeamerfont{footline}\usebeamercolor{footline}%
+                \hskip 1cm\@footlinepayoff
+                \hfill
+                \dhubeamer@framenumber\hskip 1cm%
+            }%
+            \vskip 2.5pt
+            \ifdhubeamer@prog@foot\@dhuprogressbar\fi
+        }%
+    }%
+}
+
+% 根据选项设置页脚开关（保留 v1/v2.0 的 \footlinecolor 接口；
+% v2 起页脚无底色填充，颜色参数仅用于兼容旧用法：非空开启、留空隐藏）
+\newcommand{\footlinecolor}[1]{% if #1 is empty, hides footline
+    \ifstrempty{#1}{%
+        \footlinepayoff{}
+    }{
+        \footlinepayoff{\@footlineInfo}
+    }
+}
+\footlinecolor{}
+
+%%%%%%%%%%%%%%%% 默认值与选项处理 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newcommand{\dhubeamer@outer@setdefaults}{%
+    \pgfkeys{/dhubeamer/outer/.cd, progressbar=foot, numbering=fraction, titlestyle=bar, alignment=top}%
+}
+\dhubeamer@outer@setdefaults
+\ProcessPgfPackageOptions{/dhubeamer/outer}
+
+\endinput

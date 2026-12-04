@@ -1,0 +1,38 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile with XeLaTeX
+        uses: xu-cheng/texlive-action@v2
+        with:
+          texlive_packages: >-
+            xetex ctex beamer pgf pgfopts etoolbox listings caption
+            booktabs colortbl multirow bigstrut rotating tools mathtools bm mathrsfs
+            float fandol
+
+      - name: Build demo & option tests
+        run: |
+          # 均从仓库根目录编译：主题 .sty 与 static/ 资源按相对路径解析
+          # CI 无 SimHei/Noto，自动走 Fandol 回退链（fandol 已装）
+          xelatex -interaction=nonstopmode -halt-on-error main.tex
+          xelatex -interaction=nonstopmode -halt-on-error main.tex
+          xelatex -interaction=nonstopmode -halt-on-error tests/options.tex
+          xelatex -interaction=nonstopmode -halt-on-error tests/options.tex
+
+      - name: Upload PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdfs
+          path: |
+            main.pdf
+            options.pdf
+          if-no-files-found: error

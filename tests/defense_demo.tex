@@ -1,0 +1,176 @@
+% !TeX program = xelatex
+% 从仓库根目录编译两遍；此例的实验数据和结果均为模拟。
+\documentclass[12pt,aspectratio=169,fontset=none]{ctexbeamer}
+\usetheme[titlestyle=minimal,sectionpage=split,alignment=top,progressbar=frametitle]{dhuBeamer}
+\usepackage{diagbox,algorithm,algpseudocode}
+\usepackage[caption=false]{subfig}
+\graphicspath{{static/}{assets/logos/}}
+\setbeamertemplate{caption}[numbered]
+\floatname{algorithm}{算法}
+
+\title[校园能耗预测]{校园短期能耗预测}
+\subtitle{基于 LSTM 的东华大学学术答辩演示（模拟案例）}
+\author[DHUer]{汇报人：姓名\texorpdfstring{\quad}{；}指导教师：导师姓名}
+\institute{东华大学 \quad 旭日经济与管理学院 \& 信息与智能科学学院}
+\date[2778-06-09]{2778年6月9日}
+
+\begin{document}
+\maketitle
+
+\section{研究背景与问题}
+\subsection{研究动机与目标}
+\begin{frame}
+  \frametitle{为什么要做短期能耗预测？}
+  \framesubtitle{从日常运维需求到可量化的研究目标}
+  \begin{itemize}
+    \item 用电负荷随时段、气温、工作日与教学安排变化。
+    \item<2-> 下一小时用电量可为日内调度与异常排查提供参考。
+  \end{itemize}
+  \begin{varblock}<3->[0.75\textwidth]{研究目标}
+    用过去 24 小时的序列预测下一小时用电量；以相同时刻的前一日用电量作为基线。
+  \end{varblock}
+\end{frame}
+
+\subsection{数学建模与数据}
+\begin{frame}
+  \frametitle{问题建模}
+  \framesubtitle{滑动窗口与预测误差}
+  设 $x_t$ 为时刻 $t$ 的特征，$y_t$ 为该小时用电量，长度为 24 的历史窗口记为 $X_t$。
+  \[
+    X_t=(x_{t-23},\ldots,x_t),\qquad \hat y_{t+1}=f_\theta(X_t),
+    \qquad \mathcal L(\theta)=\frac{1}{N}\sum_{t\in\mathcal T}|y_{t+1}-\hat y_{t+1}|.
+  \]
+  $\mathcal T$ 为训练窗口末端时刻的集合，$N=|\mathcal T|$。
+  \vfill
+  \myref{LSTM 方法来源：Hochreiter 与 Schmidhuber，Long Short-Term Memory，1997。}
+\end{frame}
+
+\begin{frame}
+  \frametitle{数据说明}
+  \framesubtitle{小时级合成序列；不使用真实校园数据}
+  \begin{table}
+    \centering
+    \caption{模拟案例的数据字段}
+    \begin{tabular}{@{}lll@{}}
+      \toprule
+      字段 & 单位或取值 & 用途 \\
+      \midrule
+      用电量 & kWh & 连续特征与预测目标 \\
+      室外气温 & $^\circ$C & 连续特征 \\
+      小时、工作日 & 0--23；是 / 否 & 日内周期与日历特征 \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  按时间顺序划分训练、验证和测试集（70\%、15\%、15\%）；仅用训练集拟合标准化参数。
+\end{frame}
+
+\section{模型方法与训练}
+\subsection{LSTM 与训练流程}
+{\dhuset{background=dark}
+\begin{frame}
+  \frametitle{LSTM 如何利用历史负荷？}
+  \framesubtitle{暗色模式 · 依次展示编码与预测}
+  \begin{block}{序列编码}
+    LSTM 按时间步读取窗口，通过门控机制在状态中保留或更新历史信息。
+    \[ (h_i,c_i)=\mathrm{LSTM}(x_i,h_{i-1},c_{i-1}). \]
+  \end{block}
+  \begin{exampleblock}<2->{点预测}
+    以窗口末端的隐状态 $h_t$ 为输入，线性输出层预测下一小时用电量：$\hat y_{t+1}=w^\top h_t+b$。
+  \end{exampleblock}
+\end{frame}
+}
+
+\begin{frame}
+  \frametitle{模型训练与评估流程}
+  \framesubtitle{用验证集选择模型，只在最终评估时使用测试集}
+  \begin{algorithm}[H]
+    \caption{小时级用电预测}
+    \begin{algorithmic}[1]
+      \State 按时间切分原始数据；用训练集估计标准化参数
+      \State 构造滑动窗口，以窗口后一小时的用电量作为标签
+      \For{每轮训练}
+        \State 计算批次预测与绝对误差；反向传播并更新参数
+        \State 评估验证集，保存验证误差最低的模型
+      \EndFor
+      \State 在测试集上与前一日同一时刻基线比较
+    \end{algorithmic}
+  \end{algorithm}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{实现片段：构造滑动窗口}
+  \framesubtitle{Python · dhuBeamer 的 dhucode 高亮样式}
+  \begin{lstlisting}[style=dhucode,language=Python]
+def sliding_windows(features, demand, lookback=24):
+    """Yield a history window and the next-hour target."""
+    for target in range(lookback, len(demand)):
+        history = features[target - lookback:target]
+        yield history, demand[target]
+  \end{lstlisting}
+  此函数在完成时间切分后，对每个同长度的特征与目标分区分别调用。
+\end{frame}
+
+\section{实验与视觉展示}
+\subsection{标识资源与误差比较}
+\begin{frame}
+  \frametitle{东华大学校徽}
+  \framesubtitle{单图、等比缩放与编号题注示例}
+  \begin{figure}
+    \centering
+    \includegraphics[width=0.4\textwidth,height=4.7cm,keepaspectratio]{dhu-badge-pure.png}
+    \caption{东华大学校徽（非实验结果）}
+  \end{figure}
+\end{frame}
+
+\begin{frame}
+  \frametitle{学院院徽对照}
+  \framesubtitle{两张子图共享总题注，适用于多面板结果展示}
+  \begin{figure}
+    \centering
+    \subfloat[旭日经济与管理学院]{\includegraphics[width=0.36\textwidth,height=3.9cm,keepaspectratio]{dhu-sem-badge.png}}
+    \qquad
+    \subfloat[信息与智能科学学院]{\includegraphics[width=0.36\textwidth,height=3.9cm,keepaspectratio]{dhu-ist-badge.png}}
+    \caption{两所学院的院徽（非实验结果）}
+  \end{figure}
+\end{frame}
+
+\begin{frame}
+  \frametitle{分时段误差比较}
+  \framesubtitle{模拟数值仅用于展示表格样式，不代表真实模型表现}
+  \begin{table}
+    \centering
+    \caption{平均绝对误差（MAE，单位：kWh；越小越好）}
+    \begin{tabular}{@{}lrrr@{}}
+      \toprule
+      \diagbox[width=8em]{模型}{时段} & 低谷 & 平段 & 高峰 \\
+      \midrule
+      前一日同一时刻 & 8.4 & 12.1 & 17.6 \\
+      LSTM & 7.1 & 9.8 & 13.2 \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  实际研究应滚动评估多个时间窗口，并报告误差的波动范围。
+\end{frame}
+
+{\dhuset{sectionpage=panel}
+\section{总结与展望}
+\subsection{局限与后续工作}
+\begin{frame}
+  \frametitle{总结与展望}
+  \framesubtitle{从排版演示到可复现的真实实验}
+  \begin{block}{总结}
+    本演示串联了问题定义、时间切分、训练与误差汇报；没有用真实校园数据或训练结果来验证模型。
+  \end{block}
+  \begin{block}{展望}
+    在取得授权数据后，增加节假日等外生变量，引入更强基线，以滚动验证检验跨季节泛化能力。
+  \end{block}
+\end{frame}
+}
+
+\begin{frame}[standout]
+  \centering
+  {\dhuSerif\usebeamercolor[fg]{title}\Huge Q \& A\par}
+  \medskip
+  {\dhuSerif\usebeamercolor[fg]{subtitle}\Large 感谢各位老师的聆听！\par}
+\end{frame}
+\end{document}

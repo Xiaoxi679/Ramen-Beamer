@@ -1,0 +1,487 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% dhuBeamer —— 内部主题 (Inner Theme)
+% 控制排版演示稿中“内建”于帧的所有元素：
+%     1. 所有的 enumerations 排序环境
+%     2. itemize 环境
+%     3. 块 (Block) 环境
+%     4. 定理 (Theorem) 环境
+%     5. 目录 (table of contents)
+% v2.3：
+%   - sectionpage 新增 split（分栏）/ panel（红面板）两种目录页：左侧大号节序号，
+%     右侧节标题 + 目录（当前节高亮并展开其小节）；默认的 toc 样式加同色系大号节序号
+%   - 列表分组间距：beamer 会把 \itemsep 清零，条目间距与行距几乎相同；
+%     现按嵌套层级在 \@item 时刻补回间距，一级条目之间才看得出分组
+%   - 目录页页头改由外部主题的统一页头绘制（红底分支），条目与标题左对齐并带节序号
+%   - 块的内边距从 0.14cm 加宽到 0.30cm
+%   - 新增 covered 选项（渐进式披露：未显示内容的淡显方式）
+% v2.1：
+%   - 新增 sectionpage 选项（toc / simple / none），章节过渡页不再强制为目录页
+%   - 章节目录页依赖的 \@dhuprogressbar / \setBackground 改由父主题统一定义，
+%     解除 v2.0 中 inner 对 outer 私有宏的反向依赖
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\ProvidesPackage{beamerinnerthemedhuBeamer}[2026/11/25 v2.3 dhuBeamer inner theme]
+
+\RequirePackage{pgfopts}
+\RequirePackage{etoolbox}
+
+% 单独使用本子主题时的兜底接口（完整主题下父主题已提供真实现）
+\providecommand{\setBackground}[1]{}
+\providecommand{\@dhuprogressbar}{}
+\providecommand{\dhubeamer@setprogress}[1]{}
+\providecommand{\dhubeamer@progresswd}{0pt}
+\providecommand{\dhuSerif}{}
+\providecommand{\dhubeamer@margin}{1cm}
+\providecommand{\dhubeamer@titlex}{2.04cm}
+\providecommand{\dhubeamer@panelwd}{5.5cm}
+\providecommand{\dhubeamer@panelbgtrue}{}
+\providecommand{\dhubeamer@badge}{}
+\providecommand{\dhubeamer@logotop}{}
+
+%%%%%%%%%%%%%%%% 选项：sectionpage = toc | split | panel | simple | none %%%%
+%   toc    —— 官方红纹样满铺 + 目录（默认）：风帆黄高亮当前节，
+%              右上角一枚同色系大号节序号
+%   split  —— 分栏目录页：白底，左侧大号节序号，强调色竖线分隔，
+%              右侧节标题 + 目录（当前节高亮，并在其下展开小节）
+%   panel  —— 红面板目录页：左侧锦缎红面板（校徽 + 白色大号节序号），
+%              右侧与 split 相同
+%   simple —— 极简过渡页：纯底色 + 结构色大标题
+%   none   —— 不自动插入章节过渡页
+% split / panel 是整版无页眉页脚的“章节导入页”（不计页码）；
+% toc 与内容页一样带页脚和进度条（计入页码）。
+\newif\ifdhubeamer@sectionpage@toc
+\newif\ifdhubeamer@sectionpage@split
+\newif\ifdhubeamer@sectionpage@panel
+\newif\ifdhubeamer@sectionpage@simple
+\newcommand{\dhubeamer@sectionpage@none}{%
+    \dhubeamer@sectionpage@tocfalse\dhubeamer@sectionpage@splitfalse
+    \dhubeamer@sectionpage@panelfalse\dhubeamer@sectionpage@simplefalse}
+\pgfkeys{
+    /dhubeamer/inner/sectionpage/.cd,
+    .is choice,
+    toc/.code={\dhubeamer@sectionpage@none\dhubeamer@sectionpage@toctrue},
+    split/.code={\dhubeamer@sectionpage@none\dhubeamer@sectionpage@splittrue},
+    panel/.code={\dhubeamer@sectionpage@none\dhubeamer@sectionpage@paneltrue},
+    simple/.code={\dhubeamer@sectionpage@none\dhubeamer@sectionpage@simpletrue},
+    none/.code={\dhubeamer@sectionpage@none},
+}
+
+%%%%%%%%%%%%%%%% 选项：covered = invisible | transparent | dynamic %%%%%%%%%%%%
+% 渐进式披露：overlay 中“尚未显示”的内容怎么画。
+%   invisible   —— 完全不画（beamer 默认；观众看不到后面还有什么）
+%   transparent —— 固定透明度淡显；观众能预览本页还剩多少内容
+%   dynamic     —— 透明度随远近变化，即将出现的内容更清晰
+\pgfkeys{
+    /dhubeamer/inner/covered/.cd,
+    .is choice,
+    invisible/.code=\setbeamercovered{invisible},
+    transparent/.code=\setbeamercovered{transparent},
+    dynamic/.code=\setbeamercovered{highly dynamic},
+}
+
+% 设置 无极列表 itemize 的项目符号
+\setbeamertemplate{itemize items}[triangle]
+\setbeamertemplate{itemize subitem}[circle]
+\setbeamertemplate{itemize subsubitem}[square]
+
+%%%%%%%%%%%%%%%% 列表分组间距（亲密性） %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% beamer 在 \list 之后执行 \beamer@cramped 把 \itemsep 强制清零，且 [t] 帧的
+% 选项处理器会随时重定义它 —— 所以在模板里设 \itemsep 无效，只能等 \list 跑完
+% 之后、每个 \item 之前补回来。
+% 做法：body begin 模板记下当前层级（环境分组内局部有效），\@item 开头按层级设间距。
+\newcommand{\dhubeamer@itemsep@i}{0.6em}
+\newcommand{\dhubeamer@itemsep@ii}{0.12em}
+\newcommand{\dhubeamer@itemsep@iii}{0pt}
+\newcommand{\dhubeamer@listskip}{%
+    \ifcsname dhubeamer@listlevel\endcsname
+        \ifcase\csname dhubeamer@listlevel\endcsname\or
+            \itemsep=\dhubeamer@itemsep@i\relax
+        \or
+            \itemsep=\dhubeamer@itemsep@ii\relax
+        \or
+            \itemsep=\dhubeamer@itemsep@iii\relax
+        \fi
+    \fi
+}
+\AtBeginDocument{%
+    \pretocmd{\@item}{\dhubeamer@listskip}{}{%
+        \PackageWarning{beamerinnerthemedhuBeamer}{%
+            Cannot patch \string\@item; list items stay unspaced}}%
+}
+\setbeamertemplate{itemize/enumerate body begin}{\def\dhubeamer@listlevel{1}}
+\setbeamertemplate{itemize/enumerate subbody begin}{\def\dhubeamer@listlevel{2}}
+\setbeamertemplate{itemize/enumerate subsubbody begin}{\def\dhubeamer@listlevel{3}}
+% description 不参与（其条目自带题头，靠换行分组）
+\setbeamertemplate{description body begin}{\let\dhubeamer@listlevel\@undefined}
+
+%%%%%%%%%%%%%%%% 块：圆角扁平卡片 + 加宽的内边距 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% beamerboxesrounded 的内边距写死为 4bp（约 0.14cm），文字几乎贴着圆角。
+% 在不改其内部绘制的前提下加宽：正文 minipage 内收窄一行宽并加左缩进，
+% 标题同样缩进 —— 卡片外轮廓不变，内容四周多出 \dhubeamer@blockpad。
+\newlength{\dhubeamer@blockpad}
+\setlength{\dhubeamer@blockpad}{0.16cm}
+\newcommand{\dhubeamer@blocktitle}{%
+    \leftskip=\dhubeamer@blockpad\relax
+    \rightskip=\dimexpr\dhubeamer@blockpad plus 1fil\relax}
+\newcommand{\dhubeamer@blockbody}{%
+    \advance\hsize-\dhubeamer@blockpad\relax
+    \leftskip=\dhubeamer@blockpad\relax}
+\setbeamertemplate{block begin}{%
+    \par\vskip\medskipamount
+    \begin{beamerboxesrounded}[upper=block title,lower=block body]%
+        {\raggedright\dhubeamer@blocktitle\usebeamerfont*{block title}\insertblocktitle}%
+    \raggedright\usebeamerfont{block body}\dhubeamer@blockbody}
+\setbeamertemplate{block end}{\end{beamerboxesrounded}\vskip\smallskipamount}
+
+% 旧答辩稿可继续在导言区自行定义 varblock；主题只提供默认实现。
+\AtEndPreamble{%
+    \ifcsdef{varblock}{}{%
+        \newenvironment<>{varblock}[2][.9\linewidth]{%
+            \setlength{\textwidth}{#1}%
+            \setlength{\linewidth}{\textwidth}%
+            \begin{block}#3{#2}%
+        }{\end{block}}%
+    }%
+}
+\setbeamertemplate{block alerted begin}{%
+    \par\vskip\medskipamount
+    \begin{beamerboxesrounded}[upper=block title alerted,lower=block body alerted]%
+        {\raggedright\dhubeamer@blocktitle\usebeamerfont*{block title alerted}\insertblocktitle}%
+    \raggedright\usebeamerfont{block body alerted}\dhubeamer@blockbody}
+\setbeamertemplate{block alerted end}{\end{beamerboxesrounded}\vskip\smallskipamount}
+\setbeamertemplate{block example begin}{%
+    \par\vskip\medskipamount
+    \begin{beamerboxesrounded}[upper=block title example,lower=block body example]%
+        {\raggedright\dhubeamer@blocktitle\usebeamerfont*{block title example}\insertblocktitle}%
+    \raggedright\usebeamerfont{block body example}\dhubeamer@blockbody}
+\setbeamertemplate{block example end}{\end{beamerboxesrounded}\vskip\smallskipamount}
+
+% 修正 beamer [c] 选项垂直居中偏高的问题：
+% 令上下弹性留空相等（Enrico Gregorio 的经典修法，metropolis 同款，
+% 见 https://tex.stackexchange.com/questions/247826/）
+\define@key{beamerframe}{c}[true]{% centered
+  \beamer@frametopskip=0pt plus 1fill\relax%
+  \beamer@framebottomskip=0pt plus 1fill\relax%
+  \beamer@frametopskipautobreak=0pt plus .4\paperheight\relax%
+  \beamer@framebottomskipautobreak=0pt plus .6\paperheight\relax%
+  \def\beamer@initfirstlineunskip{}%
+}
+
+%%%%%%%%%%%%%%%% 目录条目的公共小件 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% 节序号两位补零（01、02 …），序号为空（如被隐藏的范围）则不画
+\newcommand{\dhubeamer@padnum}[1]{\ifstrempty{#1}{}{\ifnum#1<10 0\fi#1}}
+% 序号列的宽度：节条目 / 小节条目各一个
+\newlength{\dhubeamer@tocnumwd}
+\setlength{\dhubeamer@tocnumwd}{1.6em}
+\newlength{\dhubeamer@tocsubnumwd}
+\setlength{\dhubeamer@tocsubnumwd}{2.4em}
+% 红底目录页条目右侧让出的宽度（给右上角的大号序号留地方）
+\newlength{\dhubeamer@tocrightskip}
+% 红底目录页目录区的字号：条目文字和目录区的外层字号都取它。
+% 平时为空（条目沿用 section in toc 字体的 \large），不影响用户自己调用 \tableofcontents。
+\newcommand{\dhubeamer@tocsize}{}
+% 红底目录页里目录区可用的高度 = 帧文本高度 − 页头预留（带副标题的红条约 1.7cm + 间隙）
+% − 页脚。16:9 下约 6.4cm
+\newcommand{\dhubeamer@tocavail}{\dimexpr\textheight-2.1cm\relax}
+% 红底目录页的目录本体（只列节）。外层字号必须跟着一起缩：beamer 把每个条目包在
+% \hbox{\vbox{...}} 里，条目之间的行距取的是目录区外层字体的 \baselineskip，
+% 只改条目自己的字号，总高度几乎不变（实测 12 个条目只矮了 5pt）。
+\newcommand{\dhubeamer@toc@red}{%
+    \begingroup\dhubeamer@tocsize\tableofcontents[currentsection]\endgroup}
+% 节太多放不下时逐级缩小目录区字号：\large → \small → \footnotesize。
+% \footnotesize 还放不下就不再处理（那是十几个节以上的 deck，日志里会留下 Overfull 警告）。
+% 试排必须用竖直盒子（\tableofcontents 开头是 \vspace*），定好字号后在帧里正式排一遍。
+\newsavebox{\dhubeamer@tocmbox}
+\newcommand{\dhubeamer@toc@measure}{%
+    \setbox\dhubeamer@tocmbox\vbox{%
+        \hsize=\textwidth\relax\@parboxrestore\dhubeamer@toc@red}}
+\newcommand{\dhubeamer@toc@fitsize}{%
+    \def\dhubeamer@tocsize{\large}%
+    \dhubeamer@toc@measure
+    \ifdim\dimexpr\ht\dhubeamer@tocmbox+\dp\dhubeamer@tocmbox\relax>\dhubeamer@tocavail
+        \def\dhubeamer@tocsize{\small}%
+        \dhubeamer@toc@measure
+        \ifdim\dimexpr\ht\dhubeamer@tocmbox+\dp\dhubeamer@tocmbox\relax>\dhubeamer@tocavail
+            \def\dhubeamer@tocsize{\footnotesize}%
+        \fi
+    \fi}
+
+%%%%%%%%%%%%%%%% 红底目录页（sectionpage=toc）的条目样式 %%%%%%%%%%%%%%%%%%%%
+% 当前节：风帆黄加粗；其余节：淡化（配合 \tableofcontents[currentsection]）。
+% 条目与页头标题文字左对齐（横坐标 = 版心边距 + 徽标 + 间隙）
+\newcommand{\dhubeamer@tocindent}{\dimexpr\dhubeamer@titlex-\dhubeamer@margin\relax}
+\newcommand{\dhubeamer@tocnum}[1]{%
+    \makebox[\dhubeamer@tocnumwd][l]{%
+        \ifstrempty{\inserttocsectionnumber}{}{%
+            \ifnum\inserttocsectionnumber<10 0\fi\inserttocsectionnumber}}%
+    #1}
+\setbeamertemplate{section in toc}{%
+    \leavevmode\parindent=0pt
+    \leftskip=\dhubeamer@tocindent\rightskip=\dhubeamer@tocrightskip
+    \dhubeamer@tocnum{\usebeamerfont{section in toc}\dhubeamer@tocsize\bfseries\inserttocsection}\par}
+\setbeamertemplate{section in toc shaded}{%
+    \leavevmode\parindent=0pt
+    \leftskip=\dhubeamer@tocindent\rightskip=\dhubeamer@tocrightskip
+    \dhubeamer@tocnum{\usebeamerfont{section in toc}\dhubeamer@tocsize\inserttocsection}\par}
+% 右上角的同色系大号节序号：与底色只差一档明度，既是装饰也是“到第几节了”的路标
+\newcommand{\dhubeamer@tocnumber}{%
+    \begin{tikzpicture}[remember picture, overlay]
+        \node[anchor=north east, inner sep=0pt, text=white!14!dhuDemaskRed]
+            at ([xshift=-0.45cm, yshift=-0.45cm]current page.north east)
+            {\bfseries\fontsize{130}{130}\selectfont\dhuSerif
+             \dhubeamer@padnum{\insertsectionnumber}};
+    \end{tikzpicture}}
+
+%%%%%%%%%%%%%%%% 分栏 / 面板目录页（sectionpage=split|panel） %%%%%%%%%%%%%%%%
+% 版面参考课程课件常见的“章节导入页”：左侧只回答“我在哪”（大号节序号），
+% 右侧回答“这一节有什么”（节标题 + 目录）。
+% 左右比例取黄金比：“左侧面板 : 右侧文字区” = 1 : 1.618（面板宽 \dhubeamer@panelwd
+% 定义在父主题）。不按整页宽取 38.2%：那样右侧只剩 8.1cm，长一点的节名就会折行，
+% 而且红色实心面板视觉重量大，占太宽会压过右侧。
+% 目录放在定高区域里，节与节之间用弹性留白：节少时自动拉开，节多时自动收紧，
+% 到定高区域装不下才溢出 —— 章节数不同的 deck 版面都成立。
+\newlength{\dhubeamer@opener@listH}
+\newlength{\dhubeamer@opener@leftwd}
+\newlength{\dhubeamer@opener@rightwd}
+% 标题占一行时目录区的可用高度（从标题下方到页底留白）
+\newcommand{\dhubeamer@opener@listH@full}{5.1cm}
+% 面板 / 竖线与右侧文字之间的间隙
+\newcommand{\dhubeamer@opener@gap}{0.7cm}
+% 大号节序号与节标题的字号随纸宽等比缩放（以 16cm 宽的 16:9 为基准）：
+% 4:3 画幅右侧文字区只有约 6.9cm，不缩放的话节标题会折行。
+% \fontsize 只接受 pt 数值，所以用 \strip@pt 把量好的长度转成小数再传进去。
+\newlength{\dhubeamer@opener@titlesize}
+\newlength{\dhubeamer@opener@titlebase}
+\newlength{\dhubeamer@sectionnumsize}
+\AtBeginDocument{%
+    % 缩放比 = 纸宽 / 16cm，用 pgfmath 求（dimexpr 不能除以长度，
+    % 而 \numexpr 里放 \dimexpr 会按 sp 取整、一乘就溢出）。
+    % 必须先除后乘：pgfmath 的中间值上限约为 16384，先乘出 22×455 ≈ 10015 再去除法会溢出。
+    % 标题取 20pt 而不是 22pt：右侧文字区约 8.8cm，22pt 下十个字左右的节名就会折行，
+    % 而且常常只剩一个字落到第二行。
+    \pgfmathsetlength{\dhubeamer@opener@titlesize}{\paperwidth/16cm*20}%
+    \pgfmathsetlength{\dhubeamer@opener@titlebase}{\paperwidth/16cm*24}%
+    \pgfmathsetlength{\dhubeamer@sectionnumsize}{\paperwidth/16cm*64}}
+\newcommand{\dhubeamer@opener@fs}[2]{%
+    \edef\dhubeamer@tmp@fs{{\strip@pt#1}{\strip@pt#2}}%
+    \expandafter\fontsize\dhubeamer@tmp@fs\selectfont}
+% 大号节序号：展示衬线的粗体数字（西文走 Times New Roman / TeX Gyre Termes）
+\newcommand{\dhubeamer@sectionnumfont}{%
+    \bfseries\dhubeamer@opener@fs{\dhubeamer@sectionnumsize}{\dhubeamer@sectionnumsize}\dhuSerif}
+% 序号下方一行说明上方的装饰短线（panel 样式为风帆黄短线，split 样式不画）
+\newcommand{\dhubeamer@opener@rule}{}
+
+% 序号下方的一行说明：文档用了 \part 时显示所属部分名；
+% 否则显示“第 n 节 · 共 m 节”。总节数取自上一遍编译写入 aux 的值，
+% 首遍编译时还没有这个值，就只显示“第 n 节”。
+\AtEndDocument{%
+    \immediate\write\@auxout{\string\gdef\string\dhubeamer@totalsections{\the\c@section}}}
+\newcommand{\dhubeamer@sectionlabel}{%
+    \ifnum\c@part>0\relax
+        \insertpart
+    \else
+        第 \insertsectionnumber\ 节%
+        \ifcsname dhubeamer@totalsections\endcsname
+            \ifnum\dhubeamer@totalsections>1\relax
+                \enspace\textperiodcentered\enspace 共 \dhubeamer@totalsections\ 节%
+            \fi
+        \fi
+    \fi}
+
+% 目录清单本体：全篇目录，当前节高亮并在其下展开小节（小字弱化），
+% 其他节的小节不画。[currentsection] 让节与节之间是弹性留白（\vfill）。
+% #1 = 节条目字号，#2 = 小节条目字号
+\newcommand{\dhubeamer@opener@toc@list}[2]{%
+    \setbeamertemplate{section in toc}{%
+        \leavevmode\parindent=0pt
+        {\usebeamerfont{section in toc}#1\usebeamercolor[fg]{toc current}%
+         \makebox[\dhubeamer@tocnumwd][l]{\bfseries\dhubeamer@padnum{\inserttocsectionnumber}}%
+         \bfseries\inserttocsection}\par}%
+    \setbeamertemplate{section in toc shaded}{%
+        \leavevmode\parindent=0pt
+        {\usebeamerfont{section in toc}#1%
+         {\usebeamercolor[fg]{toc number}%
+          \makebox[\dhubeamer@tocnumwd][l]{\dhubeamer@padnum{\inserttocsectionnumber}}}%
+         \usebeamercolor[fg]{toc entry}\inserttocsection}\par}%
+    \setbeamertemplate{subsection in toc}{%
+        \parindent=0pt\leavevmode\leftskip=\dhubeamer@tocnumwd #2%
+        {\usebeamercolor[fg]{toc number}%
+         \makebox[\dhubeamer@tocsubnumwd][l]%
+            {\inserttocsectionnumber.\inserttocsubsectionnumber}}%
+        \usebeamercolor[fg]{toc subentry}\inserttocsubsection\par}%
+    \setbeamertemplate{subsection in toc shaded}{}%
+    \tableofcontents[currentsection]}
+
+% 目录区按需要的高度分四级降级，保证任何规模的 deck 都不出破页：
+%   常规字号（节 \large + 小节 \small）放不下 → 紧凑字号（\normalsize + \footnotesize）
+%   → 还放不下就只列节、不列小节 → 仍放不下（约 11 节以上）就只留序号和节标题，
+%   并在日志里警告一次。先试排量出自然高度再定用哪一级。
+% 注意最终排版必须直接发生在 \vtop to 里面（弹性留白要在那一步才拉伸），
+% 所以试排另用竖直盒子（\tableofcontents 开头就是 \vspace*，不能放进 \sbox 这种
+% 水平盒子），定级后再正式排一遍。
+\newsavebox{\dhubeamer@tocbox}
+% \tableofcontents 开头自带 -0.5em 的负间距：留白有余量时被弹性留白抵消，
+% 清单装不下（留白为零）时就会贴到标题上。目录区顶部用一段固定间距把它抵消掉。
+\newcommand{\dhubeamer@opener@toc@lead}{0.26cm}
+\newcommand{\dhubeamer@opener@toc@measure}[1]{%
+    \setbox\dhubeamer@tocbox\vbox{%
+        \hsize=\dhubeamer@opener@rightwd\relax\@parboxrestore
+        \vspace*{\dhubeamer@opener@toc@lead}#1}}
+\newcommand{\dhubeamer@opener@toc@fits}{%
+    \ifdim\dimexpr\ht\dhubeamer@tocbox+\dp\dhubeamer@tocbox\relax>\dhubeamer@opener@listH
+        \expandafter\@secondoftwo
+    \else
+        \expandafter\@firstoftwo
+    \fi}
+\newcommand{\dhubeamer@opener@toc}{%
+    \setcounter{tocdepth}{2}%
+    \dhubeamer@opener@toc@measure{\dhubeamer@opener@toc@list{\large}{\small}}%
+    \dhubeamer@opener@toc@fits{\dhubeamer@opener@toc@list{\large}{\small}}{%
+        \dhubeamer@opener@toc@measure{%
+            \dhubeamer@opener@toc@list{\normalsize}{\footnotesize}}%
+        \dhubeamer@opener@toc@fits{\dhubeamer@opener@toc@list{\normalsize}{\footnotesize}}{%
+            \setcounter{tocdepth}{1}%
+            \dhubeamer@opener@toc@measure{%
+                \dhubeamer@opener@toc@list{\normalsize}{\footnotesize}}%
+            \dhubeamer@opener@toc@fits{\dhubeamer@opener@toc@list{\normalsize}{\footnotesize}}{%
+                \dhubeamer@opener@toc@none}}}}%
+% 最后一级：清单放不下就不列（整份文档只警告一次）
+\newcommand{\dhubeamer@opener@toc@none}{%
+    \ifcsname dhubeamer@opener@warned\endcsname\else
+        \global\let\dhubeamer@opener@warned\relax
+        \PackageWarning{beamerinnerthemedhuBeamer}{%
+            The outline is too long for the section page of section
+            \insertsectionnumber\space (first such page);\MessageBreak
+            no outline is listed there. Use fewer sections, or
+            sectionpage=simple or none}%
+    \fi}
+% 用 \vtop to 而不是 \vbox to：内容超出时 \vbox 是从顶部冒出来（会压到标题），
+% \vtop 是从底部超出，方向才对
+\newcommand{\dhubeamer@opener@tocbox}[1]{%
+    \vtop to #1\relax{\vspace*{\dhubeamer@opener@toc@lead}\dhubeamer@opener@toc}}
+
+% 目录页帧。#1 = 页末 overlay（竖线 / LOGO / 徽标）。
+% 帧用 [t] 顶对齐：标题首行的位置固定，目录再长也只向下生长。
+\newcommand{\dhubeamer@sectionopener}[1]{%
+    \setcounter{tocdepth}{2}%
+    \setlength{\dhubeamer@opener@leftwd}%
+        {\dimexpr\dhubeamer@panelwd+\dhubeamer@opener@gap-\dhubeamer@margin\relax}%
+    \setlength{\dhubeamer@opener@rightwd}%
+        {\dimexpr\paperwidth-\dhubeamer@panelwd-\dhubeamer@opener@gap-\dhubeamer@margin\relax}%
+    \sbox{\@tempboxa}{\parbox{\dhubeamer@opener@rightwd}{\raggedright
+        \bfseries\dhubeamer@opener@fs{\dhubeamer@opener@titlesize}{\dhubeamer@opener@titlebase}%
+        \usebeamercolor[fg]{section page title}\insertsection\par}}%
+    % 标题每多出一行，目录区就矮一行
+    \setlength{\dhubeamer@opener@listH}{\dimexpr\dhubeamer@opener@listH@full-\ht\@tempboxa-\dp\@tempboxa+\dhubeamer@opener@titlebase\relax}%
+    \begin{frame}[plain, noframenumbering, t]
+        \vspace*{2.1cm}%
+        % onlytextwidth 不能省：beamer 的 columns 默认把各栏在整页宽度上均匀铺开
+        % （两侧和栏间留相等的弹性空隙），左栏会跑到版心边距之外。
+        % 加上它，各栏才从版心边距起按指定宽度依次紧排，右栏起点 = 面板宽 + 间隙。
+        \begin{columns}[T, onlytextwidth]
+            \begin{column}{\dhubeamer@opener@leftwd}
+                \vspace*{0pt}% 让序号的字顶与右侧标题的字顶齐平（按 Times 粗体数字标定，实测差 0.11cm）
+                {\dhubeamer@sectionnumfont\usebeamercolor[fg]{section page number}%
+                 \dhubeamer@padnum{\insertsectionnumber}\par}%
+                \vspace{0.24cm}
+                \dhubeamer@opener@rule
+                {\usebeamercolor[fg]{section page label}\dhubeamer@sectionlabel\par}%
+            \end{column}
+            \begin{column}{\dhubeamer@opener@rightwd}
+                \usebox{\@tempboxa}
+                \vspace{0.4cm}
+                \dhubeamer@opener@tocbox{\dhubeamer@opener@listH}%
+            \end{column}
+        \end{columns}
+        #1%
+    \end{frame}}
+
+% split：白底（暗色模式下为深底），强调色竖线分隔，右上角校徽校名组合
+\newcommand{\dhubeamer@sectionpage@do@split}{%
+    \dhubeamer@sectionopener{%
+        \begin{tikzpicture}[remember picture, overlay]
+            {\usebeamercolor{section divider}%
+            \fill[fg] ([xshift=\dhubeamer@panelwd]current page.north west)
+                rectangle ++(0.14cm,-\paperheight);}%
+            \node[anchor=north east, inner sep=0pt]
+                at ([xshift=-\dhubeamer@margin, yshift=-0.55cm]current page.north east)
+                {\dhubeamer@logotop};
+        \end{tikzpicture}}}
+
+% panel：左侧锦缎红面板（画布绘制，见父主题），白色大号节序号 + 风帆黄短线
+\newcommand{\dhubeamer@sectionpage@do@panel}{%
+    \dhubeamer@panelbgtrue
+    \setbeamercolor{section page number}{fg=white}%
+    \setbeamercolor{section page label}{fg=white!85!dhuDemaskRed}%
+    \renewcommand{\dhubeamer@opener@rule}{%
+        \textcolor{dhuSailYellow}{\rule{0.9cm}{0.1cm}}\par\vspace{0.14cm}}%
+    \dhubeamer@sectionopener{%
+        \begin{tikzpicture}[remember picture, overlay]
+            \node[anchor=north west, inner sep=0pt]
+                at ([xshift=\dhubeamer@margin, yshift=-0.45cm]current page.north west)
+                {\dhubeamer@badge};
+        \end{tikzpicture}}}
+
+% Define sectioning and table of contents
+\AtBeginSection[]
+{
+    \ifdhubeamer@sectionpage@toc
+    % —— toc：官方红纹样满铺 + 白色页头（由外部主题的红底分支绘制）+ 目录 ——
+    \begingroup
+        \setBackground{red}
+
+        % 红底页面上红色进度条不可见：本页内改用风帆黄填充、浅白轨道
+        % （\def 在 AtBeginSection 的组内局部生效，出组自动还原）
+        \def\@dhuprogressbar{%
+            \dhubeamer@setprogress{\textwidth}%
+            \begin{tikzpicture}
+                \fill[white!30!dhuDemaskRed] (0,0) rectangle (\textwidth,0.05);
+                \fill[dhuSailYellow] (0,0) rectangle (\dhubeamer@progresswd,0.05);
+            \end{tikzpicture}%
+        }%
+
+        % 页脚同理：中性灰压在红底上发闷，改为红色系淡阶（同色明暗阶）
+        \setbeamercolor{footline}{fg=white!75!dhuDemaskRed}
+        % 条目不要伸到右上角大号序号底下
+        \setlength{\dhubeamer@tocrightskip}{4.4cm}
+
+        \begin{frame}
+            \frametitle{目录}
+            \framesubtitle{Table of Contents}
+
+            % 目录只显示一级标题；节太多放不下时逐级缩小目录区字号
+            \setcounter{tocdepth}{1}
+            \dhubeamer@toc@fitsize
+            \dhubeamer@toc@red
+            \dhubeamer@tocnumber
+        \end{frame}
+    \endgroup
+    \else\ifdhubeamer@sectionpage@split
+    \begingroup
+        \dhubeamer@sectionpage@do@split
+    \endgroup
+    \else\ifdhubeamer@sectionpage@panel
+    \begingroup
+        \dhubeamer@sectionpage@do@panel
+    \endgroup
+    \else\ifdhubeamer@sectionpage@simple
+    % 极简过渡页：纯底色 + 结构色大标题（不计数、不显示页脚）
+    \begin{frame}[plain, noframenumbering]
+        \centering
+        \vfill
+        {\usebeamercolor[fg]{structure}\scriptsize 第 \insertsectionnumber 节\par}
+        \vspace{0.8em}
+        {\usebeamerfont{section title}\usebeamercolor[fg]{structure}\insertsection\par}
+        \vfill
+    \end{frame}
+    \fi\fi\fi\fi
+}
+
+%%%%%%%%%%%%%%%% 默认值与选项处理 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newcommand{\dhubeamer@inner@setdefaults}{%
+    \pgfkeys{/dhubeamer/inner/.cd, sectionpage=toc, covered=invisible}%
+}
+\dhubeamer@inner@setdefaults
+\ProcessPgfPackageOptions{/dhubeamer/inner}
+
+\endinput

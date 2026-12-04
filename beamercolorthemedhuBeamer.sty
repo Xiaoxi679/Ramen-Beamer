@@ -1,0 +1,153 @@
+% dhuBeamer —— 颜色主题
+% v2.1 设计：metropolis 式语义锚点派生 —— 全主题颜色派生自
+% normal text / alerted text / example text 三个锚点，
+% 明暗切换只改锚点（\dhuset{background=dark}），其余元素色通过 use= 动态引用自动跟随。
+% v2.1 补齐了 v2.0 缺失的颜色链（structure、example 系、alerted 系 block），
+% 修复 exampleblock 掉回 beamer 默认绿色、定理题头残留默认蓝的问题。
+% 基础色取自东华大学视觉形象识别规范：锦缎红、晨曦红、风帆黄、基石灰
+\ProvidesPackage{beamercolorthemedhuBeamer}[2026/11/25 v2.3 dhuBeamer color theme]
+
+\usepackage{xcolor}
+\RequirePackage{pgfopts}
+
+%%%%%%%%%%%%%%%% 基础色板 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\definecolor{dhuDemaskRed}{RGB}{160, 2, 31}  % 锦缎红（主强调色）
+\definecolor{dhuDawnRed}{RGB}{184, 24, 34}  % 晨曦红
+\definecolor{dhuSailYellow}{RGB}{248, 183, 74}  % 风帆黄（红底上的高亮；暗色模式的强调色）
+\definecolor{dhuBaseLime}{RGB}{62, 58, 57}  % 基石灰（正文墨色）
+\definecolor{dhuGray}{RGB}{136, 132, 130}  % 辅助灰（页脚、次要信息）
+\definecolor{dhuDarkBg}{RGB}{40, 38, 37}  % 暗色模式画布（基石灰加深）
+
+%%%%%%%%%%%%%%%% 明暗双模式：语义锚点切换 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% \ifdhubeamer@dark 同时供其他子主题感知当前模式（如选用红/白 LOGO）
+\newif\ifdhubeamer@dark
+\newcommand{\dhubeamer@colors@light}{%
+    \dhubeamer@darkfalse
+    \setbeamercolor{normal text}{fg=dhuBaseLime, bg=white}%
+    \setbeamercolor{alerted text}{fg=dhuDemaskRed}%
+    \setbeamercolor{example text}{fg=dhuSailYellow!68!black}%
+    % 表格线：墨色淡染（见父主题 \arrayrulecolor）
+    \colorlet{dhuRule}{dhuBaseLime!60!white}%
+    % 警示块色相：亮色下即强调色
+    \setbeamercolor{alert block}{use=alerted text, fg=alerted text.fg}%
+    % normal text 是特殊语义色：\usebeamercolor 只更新颜色名定义、
+    % 不切换当前颜色流，而 beamer 帧开始时也不重置颜色（beamer 自己在
+    % \AtBeginDocument 中是跟一句 \color{fg} 完成切换的，此处同理），
+    % 缺了这一步，运行时明暗互切后正文墨色会停留在旧模式。
+    % 注意不能用 \normalcolor：导言期它还是内核的 \color{.} 会报错
+    \usebeamercolor{normal text}%
+    \color{fg}%
+}
+% 暗色模式下文字用的强调色换成风帆黄（红字压在深灰底上读不清），
+% 但警示块的色相必须保持红：若跟着 alerted text 变黄，
+% alertblock 会与 exampleblock 的黄色标题条完全同色，语义无法区分。
+% 因此标题条改用晨曦红（深灰底上仍清晰，白字对比度 6.6:1）。
+\newcommand{\dhubeamer@colors@dark}{%
+    \dhubeamer@darktrue
+    \setbeamercolor{normal text}{fg=white!88!dhuBaseLime, bg=dhuDarkBg}%
+    \setbeamercolor{alerted text}{fg=dhuSailYellow}%
+    \setbeamercolor{example text}{fg=dhuSailYellow!55!white}%
+    \colorlet{dhuRule}{white!60!dhuDarkBg}%
+    \setbeamercolor{alert block}{fg=dhuDawnRed}%
+    \usebeamercolor{normal text}%
+    \color{fg}%
+}
+\pgfkeys{
+    /dhubeamer/color/background/.cd,
+    .is choice,
+    light/.code=\dhubeamer@colors@light,
+    dark/.code=\dhubeamer@colors@dark,
+}
+
+% 画布色派生自 normal text：亮=白 / 暗=深灰，由父主题的统一画布模板绘制
+\setbeamercolor{background canvas}{use=normal text, bg=normal text.bg}
+
+%%%%%%%%%%%%%%%% 派生色（调色请改上面的锚点，这里自动跟随） %%%%%%%%%%%%%%%%%%
+% 结构色：章节名、定理题头、description 标签等
+% （v2.0 未设置导致这些元素残留 beamer 默认深蓝）
+\setbeamercolor{structure}{use=alerted text, fg=alerted text.fg}
+
+% 进度条：填充=强调色，轨道=强调色对画布的 15% 淡染（明暗模式自动适配）
+\setbeamercolor{progress bar}{use={alerted text, normal text},
+    fg=alerted text.fg, bg=alerted text.fg!15!normal text.bg}
+
+% 标题页 / 章节页 / 结尾页为红底，标题用白色（不随明暗模式变化）
+\setbeamercolor{title}{fg=white}
+\setbeamercolor{subtitle}{fg=white!92!dhuDemaskRed}
+\setbeamercolor{author}{fg=white}
+\setbeamercolor{institute}{fg=white!90!dhuDemaskRed}
+\setbeamercolor{date}{fg=white!90!dhuDemaskRed}
+
+% part 页不在红底：用结构色（亮=锦缎红 / 暗=风帆黄）
+\setbeamercolor{part title}{use=structure, fg=structure.fg}
+\setbeamercolor{chapter title}{use=structure, fg=structure.fg}
+
+\setbeamercolor{section title}{fg=white}
+\setbeamercolor{subsection title}{fg=white}
+
+% 内容页帧标题：整条锦缎红底白字（通栏），红条在明暗两模式下均保持
+\setbeamercolor{frametitle}{fg=white, bg=dhuDemaskRed}
+% 帧副标题：红条下方灰字（亮=深墨淡染 / 暗=白字淡染）
+% 55% 淡染在白底上的对比度只有 3.1:1，小字看不清；收到 75%（5.3:1）
+\setbeamercolor{framesubtitle}{use=normal text, fg=normal text.fg!75!normal text.bg}
+
+% 块（普通 / 警示 / 示例）：标题色条 + 极浅底，扁平轻量
+% v2.1 补齐 alerted / example 两条链，并全部改为自锚点派生
+\setbeamercolor{block title}{use={normal text, alerted text},
+    fg=alerted text.fg, bg=normal text.bg!92!normal text.fg}
+\setbeamercolor{block body}{use=normal text,
+    fg=normal text.fg, bg=normal text.bg!97!normal text.fg}
+\setbeamercolor{block title alerted}{use=alert block, fg=white, bg=alert block.fg}
+\setbeamercolor{block body alerted}{use={normal text,alert block},
+    fg=normal text.fg, bg=alert block.fg!10!normal text.bg}
+% exampleblock 标题条用字面量风帆黄 + 深色字：
+% 从 example text 派生会二次压暗（!68!black 再 !75!black → 古铜色），
+% 明暗两模式下黄底深字均可读，直接固定
+\setbeamercolor{block title example}{fg=dhuBaseLime, bg=dhuSailYellow}
+\setbeamercolor{block body example}{use={normal text, example text},
+    fg=normal text.fg, bg=example text.fg!12!normal text.bg}
+
+\setbeamercolor{caption name}{use=structure, fg=structure.fg}
+\setbeamercolor{caption}{use=normal text, fg=normal text.fg}
+
+\setbeamercolor{item}{use=structure, fg=structure.fg}
+
+% 章节目录页（红底）：当前节风帆黄加粗，其余节淡化
+% 注意：\tableofcontents[currentsection] 中“当前节”用 section in toc，
+% “其余节”用的是 section in toc shaded，两者都要设置
+\setbeamercolor{section in toc}{fg=dhuSailYellow}
+\setbeamercolor{section in toc shaded}{fg=white!75!dhuDemaskRed}
+
+% 分栏 / 面板目录页（sectionpage=split|panel）：大号节序号、竖线、节标题与清单。
+% 全部派生自语义锚点：亮色下强调色是锦缎红，暗色下自动换成风帆黄。
+% 清单里的序号和大号序号下的说明行也是要读的信息（“讲到第几节了”），
+% 淡染到 72% 实测对比度 4.8:1（66% 只有 4.1:1，达不到 4.5:1）
+\setbeamercolor{section page number}{use=alerted text, fg=alerted text.fg}
+\setbeamercolor{section page title}{use=normal text, fg=normal text.fg}
+\setbeamercolor{section page label}{use=normal text, fg=normal text.fg!72!normal text.bg}
+\setbeamercolor{section divider}{use=alerted text, fg=alerted text.fg}
+\setbeamercolor{toc number}{use=normal text, fg=normal text.fg!72!normal text.bg}
+\setbeamercolor{toc entry}{use=normal text, fg=normal text.fg!85!normal text.bg}
+\setbeamercolor{toc current}{use=alerted text, fg=alerted text.fg}
+\setbeamercolor{toc subentry}{use=normal text, fg=normal text.fg!75!normal text.bg}
+
+% 页脚：浅灰小字，无底色（亮=墨色淡染 / 暗=白色淡染）。
+% 页码是观众要读的导航信息，弱化不等于看不清：50% 淡染对比度仅 2.7:1，
+% 72% 达到 4.7:1。红底页另由内部主题局部改为红色系淡阶（同色明暗阶）
+\setbeamercolor{footline}{use=normal text, fg=normal text.fg!72!normal text.bg}
+
+% 设置参考文献文本颜色
+\setbeamercolor{bibliography entry author}{use=normal text, fg=normal text.fg}
+\setbeamercolor{bibliography entry title}{use=normal text, fg=normal text.fg}
+\setbeamercolor{bibliography entry location}{use=normal text, fg=normal text.fg}
+\setbeamercolor{bibliography entry note}{use=normal text, fg=normal text.fg}
+\setbeamercolor{bibliography item}{use=structure, fg=structure.fg}
+
+%%%%%%%%%%%%%%%% 默认值与选项处理 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newcommand{\dhubeamer@color@setdefaults}{%
+    \pgfkeys{/dhubeamer/color/.cd, background=light}%
+}
+\dhubeamer@color@setdefaults
+\ProcessPgfPackageOptions{/dhubeamer/color}
+
+\endinput

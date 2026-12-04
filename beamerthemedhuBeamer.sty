@@ -1,0 +1,244 @@
+% dhuBeamer —— 东华大学学术汇报 Beamer 模板（父主题）
+% 架构参考 SJTUBeamer / metropolis：按 beamer 惯例拆分为 color/font/inner/outer 子主题，
+% 通过 \usetheme{dhuBeamer} 调用；v2.1 起选项系统升级为 pgfkeys（pgfopts），
+% 支持 \usetheme[progressbar=foot, numbering=fraction, ...]{dhuBeamer}
+% 与运行时 \dhuset{...} 两种配置方式。
+\ProvidesPackage{beamerthemedhuBeamer}[2026/11/25 v2.3 dhuBeamer parent theme]
+
+\RequirePackage{etoolbox}
+\RequirePackage{pgfopts}
+
+% ============ 选项系统（metropolis 式 pgfkeys 命名空间） ============
+% 主命名空间通过 .search also 路由到各子主题命名空间，
+% 用户在 \usetheme[...] 或 \dhuset{...} 里给出的键会分发到对应子主题处理。
+\pgfkeys{/dhubeamer/.cd,
+  .search also={
+    /dhubeamer/inner,
+    /dhubeamer/outer,
+    /dhubeamer/color,
+  }
+}
+
+% v1/v2.0 兼容别名：noprogress → progressbar=none
+\pgfkeys{/dhubeamer/.cd,
+  noprogress/.code=\pgfkeysalso{outer/progressbar=none},
+}
+
+% ============ 公共依赖与静态资源 ============
+% 背景绘制
+\RequirePackage{tikz}
+% tikz externalize 库未加载时禁用外部化的安全桩（metropolis 同款技巧，
+% 防止进度条被外部化成单独图片文件）
+\providecommand{\tikzexternalenable}{}
+\providecommand{\tikzexternaldisable}{}
+
+% 静态资源目录（LOGO、背景图）：仓库内按 static/ 相对查找；
+% 安装到 TDS 后由 kpathsea 按文件名全局定位，因此各主题内一律使用裸文件名
+\graphicspath{{static/}}
+
+% ============ 共享宏（子主题间的公共接口） ============
+% v2.0 中 inner 主题反向依赖 outer 的私有宏 \@dhuprogressbar，
+% 且 \setBackground 的定义晚于子主题加载、全靠宏延迟展开兜底；
+% v2.1 起统一定义在父主题中，子主题只引用，单独加载子主题时由其自行 \providecommand 兜底。
+
+% ============ 版心栅格：页头与正文共用同一条左边距 ============
+% v2.3 统一对齐轴。v2.2 中内容页徽标在 0.5cm、目录页在 1.0cm，标题起点
+% 1.45cm / 2.29cm 两套坐标并存，且都与正文左缘（版心边距）不对齐。
+% 现在一律从版心边距起排：徽标左缘 = 正文左缘；标题紧随徽标。
+% 这些长度在 \AtBeginDocument 时按最终的纸张与版心求值（beamer 的版心到那时才定）。
+\newlength{\dhubeamer@margin}
+\newlength{\dhubeamer@badgeH}
+\setlength{\dhubeamer@badgeH}{0.68cm}
+\newlength{\dhubeamer@badgegap}
+\setlength{\dhubeamer@badgegap}{0.36cm}
+% 页头标题文字的横坐标（= 版心边距 + 徽标宽 + 间隙）
+\newlength{\dhubeamer@titlex}
+\AtBeginDocument{%
+    \setlength{\dhubeamer@margin}{\dimexpr(\paperwidth-\textwidth)/2\relax}%
+    \setlength{\dhubeamer@titlex}{\dimexpr\dhubeamer@margin+\dhubeamer@badgeH+\dhubeamer@badgegap\relax}%
+}
+
+% v2 背景设计：内容页纯色画布（亮=白 / 暗=基石灰加深），标题页/章节页使用官方红纹样矢量满铺。
+% 纹样淡化蒙版不透明度：调低纹样更明显，调高更隐约（当前 0.8 ≈ 几乎不可见）
+\newcommand{\dhu@patternDim}{0.8}
+
+% v2.1 画布架构：只注册一个 background canvas 模板，红纹样状态用局部布尔控制，
+% frame/分组结束自动回落到纯色画布 —— 修复 v2.0 中模板级切换在帧选项（如 [standout]）
+% 场景下泄漏到后续页面的问题，也让暗色模式的深色画布有了统一绘制点。
+\newif\ifdhubeamer@redbg
+% 红面板画布（sectionpage=panel 的目录页）：页面左侧 \dhubeamer@panelwd 宽的区域
+% 铺官方红纹样，其余部分仍是纯色画布。与 \ifdhubeamer@redbg 一样是组内局部状态。
+\newif\ifdhubeamer@panelbg
+% 面板宽度按黄金比定：面板 : 右侧文字区 = 1 : 1.618。右侧文字区从“面板 + 间隙”
+% 起排、到版心右缘为止，所以总跨度 = 纸宽 − 版心边距 − 间隙（面板占用了左边距），
+% 面板取其中的 0.382（= 1/φ²）。间隙 0.7cm 与内部主题的 \dhubeamer@opener@gap 一致。
+\newlength{\dhubeamer@panelwd}
+\AtBeginDocument{%
+    \setlength{\@tempdima}{\dimexpr\paperwidth-\dhubeamer@margin-0.7cm\relax}%
+    \setlength{\dhubeamer@panelwd}{0.382\@tempdima}}
+% 官方红纹样满铺 + 锦缎红蒙版，以页面为锚点（用在 remember picture 的 overlay 图里）
+\newcommand{\dhubeamer@pattern@page}{%
+    \node[inner sep=0pt, anchor=center] at (current page.center)
+        {\includegraphics[width=\paperwidth]{dhuPattern.pdf}};
+    \fill[dhuDemaskRed, opacity=\dhu@patternDim]
+        (current page.south west) rectangle (current page.north east);}
+\setbeamertemplate{background canvas}{%
+    \ifdhubeamer@redbg
+        % 官方红纹样满铺：纹样为 1:1 无缝图案，按页面宽度等比放大（纵向超出部分裁切），
+        % 再覆一层锦缎红蒙版压淡纹样
+        \begin{tikzpicture}
+            \clip (0,0) rectangle (\paperwidth,\paperheight);
+            \node[inner sep=0pt, anchor=center] at ({0.5*\paperwidth},{0.5*\paperheight})
+                {\includegraphics[width=\paperwidth]{dhuPattern.pdf}};
+            \fill[dhuDemaskRed, opacity=\dhu@patternDim]
+                (0,0) rectangle (\paperwidth,\paperheight);
+        \end{tikzpicture}%
+    \else
+        % 纯色画布：颜色主题将 background canvas 派生自 normal text（亮=白 / 暗=深灰）
+        {\usebeamercolor{background canvas}%
+        \ifbeamercolorempty[bg]{background canvas}{}{%
+            \begin{tikzpicture}[remember picture, overlay]
+                \fill[bg] (current page.south west) rectangle (current page.north east);
+                \ifdhubeamer@panelbg
+                    % 红面板：同一张纹样按整页宽度铺，裁出左侧一条
+                    \begin{scope}
+                        \clip (current page.south west)
+                            rectangle ([xshift=\dhubeamer@panelwd]current page.north west);
+                        \dhubeamer@pattern@page
+                    \end{scope}
+                \fi
+            \end{tikzpicture}}%
+        }%
+    \fi
+}
+% 设置页面背景：参数留空为纯色（跟随明暗模式），非空为官方红纹样满铺（保持 v1 \setBackground 用法）。
+% 状态是局部赋值：在分组（\begingroup ... \endgroup）或帧内调用，结束后自动还原
+\newcommand{\setBackground}[1]{%
+    \ifstrempty{#1}{\dhubeamer@redbgfalse}{\dhubeamer@redbgtrue}%
+}
+% 默认使用纯色画布
+\setBackground{}
+
+% ============ 徽标素材（子主题共用） ============
+% 页头白色徽标（红条内 / 红底页 / 红面板）：v2.2 起改用紧裁高清白版
+% （旧素材带边衬，可见圆徽仅占画布 37%）
+\newcommand{\dhubeamer@badge}{\includegraphics[height=\dhubeamer@badgeH]{dhuBadgeWhite.png}}
+% 右上角校徽校名组合：亮色红系 / 暗色白系（minimal 标题样式、分栏目录页用）。
+% dhuLogoName(.png) 本身就是“小校徽 + 書法校名 + 英文名”的组合图，单张即可，
+% 无需再拼独立校徽（否则会出现双校徽）
+\newcommand{\dhubeamer@logotop}{%
+    \ifdhubeamer@dark
+        \includegraphics[height=0.72cm]{dhuLogoNameWhite.png}%
+    \else
+        \includegraphics[height=0.72cm]{dhuLogoName.png}%
+    \fi
+}
+
+% 进度条填充宽度 = 总宽 × 当前帧 / 总帧数。
+% 全篇没有计帧页面时总帧数为 0，直接相除会让 pgf 报 0/0，这里退化为 0。
+% 各挂载点都先算进 \dhubeamer@progresswd，再交给 tikz 画。
+\newlength{\dhubeamer@progresswd}
+% 求值仍交给 pgfmath（\insertframenumber 在 \begin{document} 时刻不是纯整数，
+% 不能放进 \dimexpr），只是在进入 pgfmath 之前先判断总帧数。
+\newcommand{\dhubeamer@setprogress}[1]{%
+    \ifnum\inserttotalframenumber>0\relax
+        \pgfmathsetlength{\dhubeamer@progresswd}{#1*\insertframenumber/\inserttotalframenumber}%
+    \else
+        \setlength{\dhubeamer@progresswd}{0pt}%
+    \fi}
+% 页脚进度条渲染：outer 的 footline 挂载点调用；
+% inner 的红底目录页会在组内用 \def 局部重定义为风帆黄配色（红底上红色不可见）。
+% 颜色取自语义色 progress bar（随明暗模式自动切换）
+\newcommand{\@dhuprogressbar}{%
+    \dhubeamer@setprogress{\textwidth}%
+    {\usebeamercolor{progress bar}%
+    \begin{tikzpicture}
+        \fill[bg] (0,0) rectangle (\textwidth,0.05);
+        \fill[fg] (0,0) rectangle (\dhubeamer@progresswd,0.05);
+    \end{tikzpicture}}%
+}
+
+% ============ 常用宏包 ============
+% 数学支持
+\usepackage{amsmath} % 数学公式支持
+\usepackage{amssymb} % 数学符号支持
+\usepackage{latexsym} % 特殊符号
+\usepackage{mathtools} % 数学公式增强
+\usepackage{bm} % 公式加粗
+\usepackage{mathrsfs} % 花体字母
+% 图片设置
+\usepackage{caption} % 设置图片（表格）标题
+\usepackage{float} % 控制图片位置
+\usepackage{graphicx} % 页眉插入图片支持
+% 表格设置
+\usepackage{booktabs} % 插入表格
+\usepackage{multirow} % 表格自动换行
+\usepackage{bigstrut} % 表格设置
+\usepackage{rotating} % 表格设置
+\usepackage{tabularx} % 表格设置
+\usepackage{colortbl} % 表格线着色（线条色 dhuRule 由颜色主题按明暗模式派生）
+% 表格线：默认的纯黑竖线在幻灯片上过重，统一改为中性灰细线，
+% 表格靠留白分组而不是靠线（颜色主题中 dhuRule = 墨色 55% 淡染，暗色模式自动反相）
+\AtBeginDocument{\arrayrulecolor{dhuRule}}
+
+% 设置图片（表格）的 caption 距离
+\captionsetup{aboveskip=2pt, belowskip=2pt}
+% 设置图片（表格）的 caption 和 section 联动
+\captionsetup[table]{labelformat=simple, labelsep=space}
+\renewcommand{\thetable}{\thesection.\arabic{table} }
+\captionsetup[figure]{labelformat=simple, labelsep=space}
+\renewcommand{\thefigure}{\thesection.\arabic{figure} }
+
+% 设置参考文献引用在右上角
+\newcommand{\upcite}[1]{\textsuperscript{\cite{#1}}}
+
+% 文献角标：保留旧答辩稿的自定义，大小与语义色仅在注记内生效。
+\AtEndPreamble{%
+    \providecommand{\myref}[1]{{\small\usebeamercolor[fg]{structure}%
+        \ensuremath{\blacksquare}\,Reference:~#1}}%
+}
+
+% 代码高亮样式（Code Space）：配合 lstlisting 的 style=dhucode 使用
+\usepackage{listings}
+\definecolor{dhuCodeBg}{RGB}{248, 246, 244} % 代码底色：暖灰白
+\definecolor{dhuCodeKeyword}{RGB}{160, 2, 31} % 关键字：锦缎红
+\definecolor{dhuCodeComment}{RGB}{98, 98, 98} % 注释：中灰
+\definecolor{dhuCodeString}{RGB}{184, 120, 8} % 字符串：暗黄
+\definecolor{dhuCodeNumber}{RGB}{62, 58, 57} % 行号：基石灰
+\lstdefinestyle{dhucode}{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{dhuCodeKeyword},
+    commentstyle=\color{dhuCodeComment}\itshape,
+    stringstyle=\color{dhuCodeString},
+    numberstyle=\tiny\color{dhuCodeNumber},
+    backgroundcolor=\color{dhuCodeBg},
+    frame=single,
+    framerule=0.3pt,
+    rulecolor=\color{dhuCodeComment!40},
+    numbers=left,
+    numbersep=6pt,
+    breaklines=true,
+    showstringspaces=false,
+    columns=flexible,
+}
+
+\def\cmd#1{\texttt{$\backslash$#1}}
+\def\env#1{\texttt{$\backslash$#1\{\}}}
+
+% ============ 加载子主题 ============
+% 注意顺序：子主题先加载（各自定义键与默认值），最后统一处理用户选项，
+% 保证选项的执行时机晚于全部模板定义（metropolis 的标准结构）
+\usecolortheme{dhuBeamer}
+\usefonttheme{dhuBeamer}
+\useinnertheme{dhuBeamer}
+\useoutertheme{dhuBeamer}
+
+% 运行时配置接口：可在文档中途使用，花括号分组可限制作用范围
+\newcommand{\dhuset}[1]{\pgfkeys{/dhubeamer/.cd,#1}}
+
+% ============ 处理 \usetheme[...] 传入的选项 ============
+\newcommand{\dhubeamer@setdefaults}{}
+\dhubeamer@setdefaults
+\ProcessPgfOptions{/dhubeamer}
+
+\endinput

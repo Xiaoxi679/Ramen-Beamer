@@ -1,0 +1,110 @@
+% dhuBeamer —— 字体主题
+% 东华 VI：展示用思源宋体 CN / Century；正文用思源黑体 CN / Myriad Pro，
+% 或 Office 通用的微软雅黑 / Arial。按本机可用性回退，数学字体不变。
+\ProvidesPackage{beamerfontthemedhuBeamer}[2026/11/25 v2.3 dhuBeamer font theme]
+
+% 顺序尝试字体，只设置第一个可用字体。#2 是接收字体名的单参数命令。
+\ExplSyntaxOn
+\tl_new:N \l__dhubeamer_font_tl
+\cs_new_protected:Npn \dhubeamer@firstfont #1#2#3
+  {
+    \tl_clear:N \l__dhubeamer_font_tl
+    \clist_map_inline:nn {#1}
+      { \IfFontExistsTF {##1} { \tl_set:Nn \l__dhubeamer_font_tl {##1} \clist_map_break: } {} }
+    \tl_if_empty:NTF \l__dhubeamer_font_tl
+      {#3}
+      { \exp_args:NV #2 \l__dhubeamer_font_tl }
+  }
+\ExplSyntaxOff
+
+\providecommand{\dhuSerifLatin}{}
+\providecommand{\dhuSerif}{\dhuSerifCJK\dhuSerifLatin}
+
+\@ifpackageloaded{fontspec}{%
+    \@ifpackageloaded{xeCJK}{%
+        % 正文三族共用中文字体。优先使用字体自带的真实粗体。
+        \newcommand{\dhubeamer@setcjk}[2][]{%
+            \setCJKmainfont[#1]{#2}%
+            \setCJKsansfont[#1]{#2}%
+            \setCJKmonofont[#1]{#2}}%
+        \newcommand{\dhubeamer@fakecjk}[1]{\dhubeamer@setcjk[AutoFakeBold=3]{#1}}%
+        \dhubeamer@firstfont{思源黑体 CN,思源黑体,Source Han Sans CN,Source Han Sans SC,
+            Noto Sans CJK SC,Microsoft YaHei}{\dhubeamer@setcjk}{%
+            \dhubeamer@firstfont{SimHei,Heiti SC}{\dhubeamer@fakecjk}{%
+                \dhubeamer@setcjk[BoldFont=FandolHei-Bold]{FandolHei-Regular}}}%
+
+        \newcommand{\dhubeamer@setcjkserif}[1]{\newCJKfontfamily\dhuSerifCJK{#1}}%
+        \newcommand{\dhubeamer@fakecjkserif}[1]{%
+            \newCJKfontfamily\dhuSerifCJK[AutoFakeBold=2.5]{#1}}%
+        \newcommand{\dhubeamer@setheavy}[1]{\newCJKfontfamily\dhuSerifCJK[BoldFont={#1}]{#1}}%
+        \dhubeamer@firstfont{思源宋体 CN Heavy}{\dhubeamer@setheavy}{%
+            \dhubeamer@firstfont{思源宋体 CN,思源宋体,Source Han Serif CN,Source Han Serif SC,
+                Noto Serif CJK SC,Songti SC}{\dhubeamer@setcjkserif}{%
+                \dhubeamer@firstfont{SimSun}{\dhubeamer@fakecjkserif}{%
+                    \newCJKfontfamily\dhuSerifCJK[BoldFont=FandolSong-Bold,
+                        ItalicFont=FandolKai-Regular]{FandolSong-Regular}}}}%
+    }{}%
+    \dhubeamer@firstfont{Myriad Pro,Arial,TeX Gyre Heros}{\setsansfont}{}%
+    \dhubeamer@firstfont{CodeNewRoman Nerd Font Mono,CodeNewRoman Nerd Font,
+        Consolas,TeX Gyre Cursor}{\setmonofont}{}%
+    \newcommand{\dhubeamer@setlatinserif}[1]{\renewfontfamily\dhuSerifLatin{#1}}%
+    \newcommand{\dhubeamer@setcentury}[1]{%
+        \IfFontExistsTF{Century Bold}{\dhubeamer@setlatinserif{#1}}{%
+            \renewfontfamily\dhuSerifLatin[AutoFakeBold=2]{#1}}}%
+    \dhubeamer@firstfont{Century}{\dhubeamer@setcentury}{%
+        \dhubeamer@firstfont{Century Schoolbook,TeX Gyre Schola,Times New Roman,
+            TeX Gyre Termes}{\dhubeamer@setlatinserif}{}}%
+    % 表格数字等宽（由所选西文字体提供 tnum）。
+    \AtBeginEnvironment{tabular}{\addfontfeature{Numbers={Monospaced}}}%
+}{}% 无 fontspec 时沿用文档类默认字体。
+
+\providecommand{\dhuSerifCJK}{}
+
+\usefonttheme{professionalfonts} % 数学公式保持默认衬线体，不跟随正文的黑体无衬线
+\usefonttheme{structurebold} % 标题字体更加突出
+
+%%%%%%%%%%%%%%%% 设置字体大小 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% \tiny
+% \scriptsize
+% \footnotesize
+% \small
+% \normalsize
+% \large
+% \Large
+% \LARGE
+% \huge
+% \Huge
+
+\setbeamerfont{title}{size=\huge, series=\bfseries}
+\setbeamerfont{subtitle}{size=\large}
+\setbeamerfont{author}{size=\normalsize}
+\setbeamerfont{institute}{size=\small}
+\setbeamerfont{date}{size=\footnotesize}
+
+\setbeamerfont{section in toc}{size=\large}
+
+\setbeamerfont{part title}{size=\Huge, series=\bfseries}
+\setbeamerfont{chapter title}{size=\Huge, series=\bfseries}
+
+\setbeamerfont{section title}{size=\Huge, series=\bfseries}
+\setbeamerfont{subsection title}{size=\Large, series=\bfseries}
+
+\setbeamerfont{frametitle}{size=\Large, series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\small}
+
+\setbeamerfont{block title}{size=\normalsize, series=\bfseries}
+\setbeamerfont{block body}{size=\normalsize}
+
+\setbeamerfont{item}{size=\normalsize}
+\setbeamerfont{item projected}{size=\normalsize}
+\setbeamerfont{itemize/enumerate body}{size=\normalsize}
+\setbeamerfont{itemize/enumerate subbody}{size=\footnotesize}
+
+\setbeamerfont{normal text}{size=\normalsize}
+\setbeamerfont{alerted text}{size=\normalsize, series=\bfseries}
+\setbeamerfont{footnote}{size=\footnotesize}
+\setbeamerfont{footline}{size=\scriptsize}
+\setbeamerfont{scriptsize}{size=\scriptsize}
+\setbeamerfont{tiny}{size=\tiny}
+
+\endinput

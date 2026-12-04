@@ -1,0 +1,458 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+\documentclass[12pt, aspectratio=169, fontset=none]{ctexbeamer}
+% v2：改用 ctexbeamer 文档类，中文字体交由主题内的回退链自动选择；
+%     16:9 由文档类选项 aspectratio=169 控制，需要 4:3 时改为 aspectratio=43。
+%     fontset=none 表示不在文档类加载字体，由 dhuBeamer 主题统一设置。
+% v2.1：主题选项升级为 key=value，可通过 \usetheme[...] 或 \dhuset{...} 配置：
+%     progressbar = none | foot | frametitle   进度条挂载位置（默认 foot）
+%     numbering   = none | counter | fraction  页码格式（默认 fraction，n/N）
+%     sectionpage = toc | panel | split | simple | none
+%                                          章节目录页样式（默认 toc）
+%     background  = light | dark               明暗双模式（默认 light）
+%     alignment   = top | center                正文垂直对齐（默认 top）
+%     covered     = invisible | transparent | dynamic
+%                                          分步显示时“尚未出现的内容”怎么画（默认 invisible）
+\usetheme{dhuBeamer}
+% \usetheme[progressbar=frametitle, numbering=counter, sectionpage=simple]{dhuBeamer}
+% \usetheme[background=dark]{dhuBeamer} % 暗色模式
+% \dhuset{progressbar=none} % 运行时切换（可置于花括号组内局部生效）
+% \usetheme[noprogress]{dhuBeamer} % v1/v2.0 兼容：等价于 progressbar=none
+
+% \special{dvipdfmx:config z 0} % 取消PDF压缩，加快速度，最终版本生成的时候需要把这句话注释掉
+
+\title{东华大学 dhuBeamer 模板}
+\subtitle{beamer 副标题}
+\author[DHUer]{汇报人：姓名\texorpdfstring{\quad}{；}指导教师：导师姓名}
+\institute{东华大学 \quad 旭日经济与管理学院 \& 信息与智能科学学院}
+\date[2778-06-09]{2778年6月9日}
+
+
+\begin{document}
+\maketitle
+
+\section{为什么使用 \LaTeX 和 Beamer}
+
+\begin{frame}{\LaTeX 和 Beamer 简介}
+    \LaTeX 是一种用于排版文档的标记语言，广泛用于学术界、出版业和技术文档中。
+    它以其专业的排版质量和对数学公式的支持而闻名。
+    \LaTeX 使用类似编程的语法，用户通过输入文本和特定命令来描述文档结构和格式，然后通过编译生成最终的文档。
+
+    ~\par
+
+    Beamer 是 \LaTeX 的一个文档类，用于制作演示文稿。它提供了许多功能和样式，使用户能够轻松创建专业和漂亮的演示文稿。
+    Beamer 支持幻灯片、动画、表格、数学公式等，同时具有丰富的主题和布局选项，让用户能够自定义演示文稿的外观和感觉。
+\end{frame}
+
+\begin{frame}{\LaTeX 和 PowerPoint 对比}
+    \begin{table}[h]
+        \centering
+        \begin{tabular}{@{}ll@{}}
+            \toprule
+            Microsoft\textsuperscript{\textregistered} PowerPoint & \LaTeX \ Beamer\\
+            \midrule
+            字处理工具 & 专业排版软件 \\
+            容易上手，简单直观 & 容易上手 \\
+            所见即所得 & 所见即所想，所想即所得 \\
+            高级功能不易掌握 & 进阶难，但一般用不到 \\
+            处理长文档需要丰富经验 & 和短文档处理基本无异 \\
+            花费大量时间调格式 & 无需担心格式，专心作者内容 \\
+            公式排版差强人意 & 尤其擅长公式排版 \\
+            二进制格式，兼容性差 & 文本文件，易读、稳定 \\
+            付费商业许可 & 自由免费使用 \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+\end{frame}
+
+% 目录页样式演示：三节各用一种（第一节为默认的 toc），可用 \dhuset 随时切换
+\dhuset{sectionpage=panel} % 红面板目录页
+\section{dhuBeamer 模板介绍}
+\begin{frame}{模板参考}
+
+    \begin{itemize}
+        \item 模板制作参考
+        \begin{itemize}
+            \item \href{https://github.com/3000ye/dhuBeamer}{3000ye/dhuBeamer：东华大学学术汇报 PPT 模板}
+            \item \href{https://mathicu.github.io/lixinthesis/}{lixinthesis | MathICU}
+            \item \href{https://github.com/sjtug/SJTUBeamer}{SJTUBeamer}
+            \item \href{https://www.overleaf.com/latex/templates/bei-da-zhong-wen-mo-ban-pku-beamer-template/kfxpbtzrqhrn}{PKU-Beamer-Template}
+        \end{itemize}
+        \item 模板元素来源
+        \begin{itemize}
+            \item \href{https://www.dhu.edu.cn/bsxt/listm.htm}{东华大学标识系统}
+            \item 东华大学 LOGO，背景
+            \item 东华大学颜色：锦缎红，晨曦红，风帆黄，基石灰
+        \end{itemize}
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}{模板现状}
+    \begin{itemize}
+        \item GitHub: \href{https://github.com/3000ye/dhuBeamer}{dhuBeamer}
+        \item Overleaf: \href{https://www.overleaf.com/latex/templates/dong-hua-da-xue-dhubeamer-mo-ban/wfqjdyjjnswr}{dhuBeamer}
+    \end{itemize}
+
+\end{frame}
+
+\dhuset{sectionpage=split} % 分栏目录页（列出本节的小节）
+\section{dhuBeamer 模板使用说明}
+
+\begin{frame}{模板页面一览}
+    本模板包含四类页面：
+
+    ~\par
+
+    \begin{itemize}
+        \item \alert{标题页}：官方红纹样满铺 + 白色衬线大标题
+        \item \alert{章节目录页}：每进入一个 \cmd{section} 自动插入；三种样式 —— 红纹样（\texttt{toc}）、红面板（\texttt{panel}）、分栏（\texttt{split}），都高亮当前节
+        \item \alert{内容页}：纯白底，通栏红条 + 白色粗标题，页脚含页码与进度条
+        \item \alert{全屏大字页}：\texttt{[standout]} 帧选项，红纹样底 + 垂直居中，不计页码
+    \end{itemize}
+\end{frame}
+
+% [standout] 帧选项（v2.1 新增）：红纹样满铺 + 垂直居中 + 不计页码，适合放置关键结论
+% 注意：正文不要以花括号组开头（会被 beamer 当作帧标题参数），先写 \centering 等
+\begin{frame}[standout]
+    \centering
+    {\dhuSerif\usebeamercolor[fg]{title}\LARGE 一页讲清重点，胜过十页注解\par}
+    \vspace{0.9em}
+    {\small\usebeamercolor[fg]{subtitle}\texttt{[standout]} 全屏大字页\par}
+\end{frame}
+
+\subsection{主题选项与标题样式}
+\begin{frame}{主题选项}
+    \framesubtitle{Frame subtitle 副标题示例——副标题跟在标题下方，标题首行位置不变}
+    选项通过 \cmd{usetheme} 传入，或用 \cmd{dhuset} 在文档中途切换（\textbf{粗体}为默认值）：
+
+    ~\par
+
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        选项 & 取值 & 作用 \\
+        \midrule
+        \texttt{progressbar} & none / \textbf{foot} / frametitle & 进度条挂载位置 \\
+        \texttt{numbering} & none / counter / \textbf{fraction} & 页码格式（$n/N$） \\
+        \texttt{sectionpage} & \textbf{toc} / panel / split / simple / none & 章节目录页样式 \\
+        \texttt{titlestyle} & \textbf{bar} / minimal & 标题样式 \\
+        \texttt{background} & \textbf{light} / dark & 明暗双模式 \\
+        \texttt{alignment} & \textbf{top} / center & 正文垂直对齐 \\
+        \texttt{covered} & \textbf{invisible} / transparent / dynamic & 分步显示的淡显方式 \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace*{0.4em}
+    {\small 兼容 v1 的 \texttt{noprogress} 旧选项，等价于 \texttt{progressbar=none}。}
+\end{frame}
+
+% 标题样式切换演示：花括号组内生效，出组自动恢复默认 bar
+{\dhuset{titlestyle=minimal}
+\begin{frame}{标题样式：minimal 极简学术风}
+    白底 + 左侧红色粗竖条 + 深墨粗标题 + 右上校徽校名组合，气质沉静，
+    适合学位答辩等正式场合；默认的 \texttt{bar} 通栏红条更醒目，
+    适合课程汇报与宣传场景。两种风格覆盖两类场景，一键切换。
+\end{frame}}
+
+\subsection{文本、列表与分步显示}
+% 表格用 booktabs：靠留白分组，组内不画线（主题已把表格线统一为中性灰细线）
+\begin{frame}{\LaTeX 常用命令}
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        \cmd{chapter} & \cmd{section} & \cmd{subsection} & \cmd{paragraph} \\
+        章 & 节 & 小节 & 带题头段落 \\
+        \addlinespace[0.6em]
+        \cmd{centering} & \cmd{emph} & \cmd{verb} & \cmd{url} \\
+        居中对齐 & 强调 & 原样输出 & 超链接 \\
+        \addlinespace[0.6em]
+        \cmd{footnote} & \cmd{item} & \cmd{caption} & \cmd{includegraphics} \\
+        脚注 & 列表条目 & 标题 & 插入图片 \\
+        \addlinespace[0.6em]
+        \cmd{label} & \cmd{cite} & \cmd{ref} \\
+        标号 & 引用参考文献 & 引用图表公式等 \\
+        \bottomrule
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{\LaTeX 常用环境}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        \env{table} & \env{figure} & \env{equation} \\
+        表格 & 图片 & 公式 \\
+        \addlinespace[0.6em]
+        \env{itemize} & \env{enumerate} & \env{description} \\
+        无编号列表 & 编号列表 & 描述 \\
+        \bottomrule
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{标题页与结尾页}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{参数配置}
+                \begin{itemize}
+                    \item 全局标题：\env{title}
+                    \item 全局副标题：\env{subtitle}
+                    \item 作者：\env{author}
+                    \item 学院（组织）：\env{institute}
+                    \item 日期：\env{date}
+                \end{itemize}
+
+                ~\par
+                \alert{注意}：上述参数需放置于导言区
+            \end{block}
+        \end{column}
+
+        \begin{column}{0.48\textwidth}
+            \begin{block}{使用示例}
+                \texttt{$\backslash$begin\{document\}} \par
+                \hspace{2em} {\footnotesize \% 导入标题页} \par
+                \hspace{2em} \texttt{$\backslash$maketitle} \par
+                \hspace{4em} $\cdots \cdots$ \par
+                \hspace{2em} {\footnotesize \% 导入结尾页（默认“感谢聆听”）} \par
+                \hspace{2em} \texttt{$\backslash$makebottom\{\}}
+                \texttt{$\backslash$end\{document\}}
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{列表环境}
+    \framesubtitle{Frame subtitle 副标题示例}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{无序列表}
+                \begin{itemize}
+                    \item 第一级
+                    \begin{itemize}
+                        \item 第二级
+                        \item 第二级
+                        \begin{itemize}
+                            \item 第三级
+                            \item 第三级
+                        \end{itemize}
+                    \end{itemize}
+                    \item 第一级
+                    \begin{itemize}
+                        \item 第二级
+                        \item 第二级
+                    \end{itemize}
+                \end{itemize}
+            \end{block}
+        \end{column}
+
+        \begin{column}{0.48\textwidth}
+            \begin{block}{有序列表}
+                \begin{enumerate}
+                    \item 第一级
+                    \begin{enumerate}
+                        \item 第二级
+                        \item 第二级
+                        \begin{enumerate}
+                            \item 第三级
+                            \item 第三级
+                        \end{enumerate}
+                    \end{enumerate}
+                    \item 第一级
+                    \begin{enumerate}
+                        \item 第二级
+                        \item 第二级
+                    \end{enumerate}
+                \end{enumerate}
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% 分步显示（渐进式披露）：covered=transparent 时，尚未讲到的内容淡显，
+% 观众能预览本页还剩多少；默认 invisible 则完全不画。组内生效，出组还原。
+\begin{frame}{分步显示（渐进式披露）}
+    \framesubtitle{\texttt{covered=transparent}：未出现的内容淡显，而不是消失}
+    {\dhuset{covered=transparent}
+    \begin{itemize}[<+->]
+        \item \textbf{先给结论}：一页只讲一个要点
+        \item \textbf{再给依据}：图表、公式或数据
+        \item \textbf{最后给细节}：推导、边界条件与备注
+    \end{itemize}}
+\end{frame}
+
+\subsection{块、公式与代码}
+\begin{frame}{块与定理环境}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{普通块 block}
+                浅底 + 锦缎红标题，用于一般性内容分组
+            \end{block}
+            \begin{alertblock}{警示块 alertblock}
+                锦缎红标题条，用于强调
+            \end{alertblock}
+            \begin{exampleblock}{示例块 exampleblock}
+                风帆黄标题条，用于示例与补充
+            \end{exampleblock}
+        \end{column}
+
+        \begin{column}{0.48\textwidth}
+            \begin{theorem}[高斯积分]
+                $\int_{-\infty}^{\infty}\mathrm{e}^{-x^2}\,\mathrm{d}x=\sqrt{\pi}$
+            \end{theorem}
+            \begin{definition}[示例]
+                定理与定义环境继承主题配色。
+            \end{definition}
+            \begin{proof}[证明思路]
+                证明环境同样继承主题样式。
+            \end{proof}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{数学公式}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{行内公式与跨行公式}
+                行内公式：$\mathcal{F}(\xi)=\int_{-\infty}^{\infty} f(x)\mathrm{e}^{-\mathrm{j}2\pi
+                \xi x}\,\mathrm{d}x$
+
+                ~\par
+
+                跨行公式（推荐使用带星号环境或成对的方括号命令，不要使用双美元符号）：
+                \begin{equation*}
+                    \mathcal{F}(\xi)=\int_{-\infty}^{\infty} f(x)\mathrm{e}^{-\mathrm{j}2\pi\xi x}\,\mathrm{d}x
+                \end{equation*}
+            \end{block}
+        \end{column}
+
+        \begin{column}{0.48\textwidth}
+            \begin{block}{无编号与有编号公式}
+                无编号公式：
+                \begin{equation*}
+                    \mathcal{F}(\xi)=\int_{-\infty}^{\infty} f(x)\mathrm{e}^{-\mathrm{j}2\pi
+                    \xi x}\,\mathrm{d}x
+                \end{equation*}
+
+                有编号公式：
+                \begin{equation}
+                    \mathcal{F}(\xi)=\int_{-\infty}^{\infty} f(x)\mathrm{e}^{-\mathrm{j}2\pi
+                    \xi x}\,\mathrm{d}x
+                \end{equation}
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{插入代码}
+    % 含 lstlisting 的 frame 必须加 [fragile] 选项；\texttt{dhucode} 为主题预定义样式
+    \begin{lstlisting}[language=c++, style=dhucode, title={code.cpp}]
+#include "bits/stdc++.h"
+using namespace std;
+
+int main() {
+    cout << "Hello, dhuBeamer!" << endl;
+    return 0;
+}
+    \end{lstlisting}
+\end{frame}
+
+\subsection{图表与参考文献}
+\begin{frame}{插入单张表格}
+    \begin{table}[H]
+        \centering
+        \caption{表格标题}
+        \label{tab: 一个表}%
+            \begin{tabular}{cl}
+            \toprule
+            parameter  & Description \\
+            \midrule
+            $I$ & Land area collection \\
+            $J$ & Flower pollination demand set \\
+            $D_j$ & Number of pollinating bees required for flower pollination \\
+            $T_k$ & Honeycomb size grade, $k = 1, 2, \cdots$ \\
+            $B$ & Maximum number of hive \\
+            $R_{ik}$ & Maximum influence radius of a single honeycomb \\
+            \bottomrule
+            \end{tabular}%
+    \end{table}%
+\end{frame}
+
+\begin{frame}{插入多张表格}
+    % 并排表格：缩小字号并留出栏间空隙，两张表不再贴在一起
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \small
+        \begin{table}[H]
+            \centering
+            \caption{表格1标题}
+                \begin{tabular}{clc}
+                \toprule
+                Symbol  & Description & Unit \\
+                \midrule
+                $t$ & $t_{th}$ year & $\sim$ \\
+                $e_k$ & the error term & $\sim$ \\
+                $X_{ij}$ & Raw data matrix & $\sim$ \\
+                $Y_{ij}$ & Positive matrix & $\sim$ \\
+                \bottomrule
+                \end{tabular}%
+            \label{tab: 表格1标题}%
+        \end{table}%
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \small
+        \begin{table}[H]
+            \centering
+            \caption{表格2标题}
+                \begin{tabular}{clc}
+                \toprule
+                Symbol  & Description & Unit \\
+                \midrule
+                $t$ & $t_{th}$ year & $\sim$ \\
+                $e_k$ & the error term & $\sim$ \\
+                $X_{ij}$ & Raw data matrix & $\sim$ \\
+                $Y_{ij}$ & Positive matrix & $\sim$ \\
+                \bottomrule
+                \end{tabular}%
+            \label{tab: 表格2标题}%
+        \end{table}%
+    \end{minipage}
+\end{frame}
+
+\begin{frame}{插入单张图片}
+    \begin{figure}[H] % 图片位于文字下方
+        \centering % 居中
+        % 设置图片占页面宽度的比例（默认0.8）
+        \includegraphics[width=0.6\textwidth]{assets/dataStructures.jpg}
+        \caption{图片标题} % 图例，按章节编号
+        \label{fig: 数据结构2} % 图片索引
+    \end{figure}
+\end{frame}
+
+\begin{frame}{插入多张图片}
+    \begin{figure}[H]
+        \centering
+        \begin{minipage}[c]{0.40\textwidth} %minipage使之保持同一行
+        \centering
+        \includegraphics[width=0.8\textwidth]{assets/dataStructures.jpg}\\
+        \caption{图片1标题}
+        \end{minipage}
+        \hspace{1em}
+        \begin{minipage}[c]{0.40\textwidth} %minipage使之保持同一行
+        \centering
+        \includegraphics[width=0.8\textwidth]{assets/dataStructures.jpg}\\
+        \caption{图片2标题}
+        \end{minipage}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{插入参考文献}
+    考虑到在 Slides 中插入文献的需求并不高，
+    因此这里只提供手动管理文献的方案，如需使用 bibTex 请自行查阅资料。
+
+    ~\par
+
+    \begin{thebibliography}{99}
+        \bibitem{RN1} 参考文献
+        \bibitem{RN2} 参考文献
+    \end{thebibliography}
+\end{frame}
+
+\makebottom{感谢使用 dhuBeamer 模板}
+\end{document}

@@ -1,0 +1,130 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+% dhuBeamer 选项回归测试：覆盖全部主题选项组合与运行时切换。
+% CI 会编译本文件；任何选项导致的编译错误或布局错乱都应在此暴露。
+% v2.3 新增用例：封面长标题、minimal 多行标题 + 副标题、暗色警示块、covered 分步显示、
+%              三种目录页样式（toc / split / panel，含暗色分栏）。
+\documentclass[12pt, aspectratio=169, fontset=none]{ctexbeamer}
+
+\usetheme[progressbar=frametitle, numbering=counter, sectionpage=simple, background=dark]{dhuBeamer}
+
+% 封面标题故意取长：标题区应从右上 LOGO 之下开始，长标题换行而不压到校徽
+\title{dhuBeamer 选项回归测试：一个足够长的封面标题，用来验证长标题不会撞到右上角的校徽与校名}
+\subtitle{暗色模式 + 标题条进度条 + counter 页码 + simple 过渡页}
+\author{CI}
+
+\begin{document}
+\maketitle
+
+\section{暗色模式}
+% sectionpage=simple：应插入极简过渡页（结构色大标题，非红纹样目录页）
+\begin{frame}{暗色模式 + 标题条进度条 + counter 页码}
+    正文墨色应为浅白，强调色应为风帆黄；进度条应挂在标题条下沿（黄色细线）；页脚页码应只有当前页数字。
+
+    \begin{alertblock}{警示块}
+        暗色模式下警示块标题条应保持\textbf{红色}（晨曦红底白字），与示例块区分。
+    \end{alertblock}
+    \begin{exampleblock}{示例块}
+        示例块保持风帆黄标题条 + 深色字。
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}{超长标题测试：标题条高度应当自适应换行后的标题而不溢出，正文起始位置同步下移}
+    本页标题为长标题，红色标题条应比单行标题更高，标题文字完整包裹在条内；标题首行位置应与单行标题的页面一致。
+\end{frame}
+
+% —— 运行时切换：亮色 + 页脚进度条 + fraction 页码 + 关闭过渡页 ——
+\dhuset{background=light, progressbar=foot, numbering=fraction, sectionpage=none}
+
+\section{运行时切换}
+% sectionpage=none：本节不应插入任何过渡页
+\begin{frame}{运行时切换为亮色}
+    此页应回到白底红强调、页脚进度条、n/N 页码；进入本节时没有插入章节过渡页。
+
+    \alert{强调文字}应为锦缎红。页脚文字为墨色 72\% 淡染（对比度不低于 4.5:1）。
+\end{frame}
+
+% —— 标题样式切换：minimal（组内局部生效，出组恢复 bar）——
+% 同时叠加“多行标题 + 副标题”：副标题应紧跟标题末行之下，不与标题重叠
+{\dhuset{titlestyle=minimal, progressbar=frametitle}
+\begin{frame}{minimal 标题样式下的多行标题：标题换行后副标题仍应紧贴末行，正文不得压住副标题}
+    \framesubtitle{副标题：应位于标题末行正下方}
+    此页应为白底 + 左侧红色粗竖条 + 深墨标题 + 右上校徽校名组合（亮色模式为红系）；
+    进度条应位于副标题下方；出组后下一页应恢复通栏红条。
+\end{frame}}
+
+% —— v1/v2.0 兼容别名 ——
+\dhuset{noprogress}
+
+\begin{frame}{noprogress 兼容别名}
+    底部进度条应消失，页码保持 n/N 格式。
+\end{frame}
+
+% —— covered：分步显示时未出现内容的画法（组内生效）——
+{\dhuset{covered=dynamic}
+\begin{frame}{covered=dynamic 分步显示}
+    本帧三张 overlay：尚未出现的条目应以渐变的透明度淡显，而不是消失；帧号保持不变。
+
+    \begin{itemize}[<+->]
+        \item 第一步
+        \item 第二步
+        \item 第三步
+    \end{itemize}
+\end{frame}}
+
+\begin{frame}{covered 组结束之后}
+    此页的 overlay 未出现内容应恢复为完全不画（covered=invisible）。
+
+    \begin{itemize}[<+->]
+        \item 只有本条
+        \item 本条在第二张 overlay 才出现
+    \end{itemize}
+\end{frame}
+
+% —— [standout] 帧与背景还原 ——
+\begin{frame}[standout]
+    \centering
+    {\dhuSerif\usebeamercolor[fg]{title}\Large standout 全屏大字帧\par}
+\end{frame}
+
+\begin{frame}{standout 之后}
+    此页应恢复白底与红色标题条（验证 [standout] 帧结束后背景正确还原）。
+\end{frame}
+
+% —— 暗色下的分栏目录页：序号 / 竖线 / 当前节自动换为风帆黄（组内暗色，出组还原） ——
+{\dhuset{background=dark, sectionpage=split}
+\section{暗色分栏目录页}
+\begin{frame}{暗色 split 之后}
+    上一页应为深底分栏目录页：大号序号、竖线、当前节为风帆黄，其余文字为浅色。
+\end{frame}}
+
+% —— 目录页 sectionpage=split：分栏，左侧大号节序号，当前节下展开小节 ——
+\dhuset{sectionpage=split}
+\section{分栏目录页}
+\subsection{小节甲}
+\subsection{小节乙}
+\begin{frame}{split 之后}
+    上一页应为白底分栏目录页（不计页码）：左侧大号节序号与右侧节标题的字顶齐平，
+    竖线在黄金比位置（面板 : 右侧文字区 = 1 : 1.618），当前节强调色加粗并在其下列出两个小节。
+    本页应恢复带页眉页脚的内容页（验证分栏页的背景状态不泄漏）。
+\end{frame}
+
+% —— 目录页 sectionpage=panel：左侧锦缎红面板 ——
+\dhuset{sectionpage=panel}
+\section{红面板目录页}
+\begin{frame}{panel 之后}
+    上一页应为左侧锦缎红面板（白色徽标、白色大号节序号、风帆黄短线）+ 右侧目录；
+    本页应为白底红条内容页（验证红面板画布出组后还原为纯色）。
+\end{frame}
+
+% —— 目录页 sectionpage=toc：节序号、条目与页头标题左对齐，右上角同色系大号序号 ——
+\dhuset{sectionpage=toc}
+\section{目录页回归}
+\begin{frame}{目录页之后}
+    上一页应为红纹样目录页：徽标左缘与正文左缘对齐，“目录 / Table of Contents / 01 …” 同一条左对齐轴，
+    右上角有同色系大号节序号，当前节为风帆黄加粗，页脚为红色系淡阶。
+\end{frame}
+
+\makebottom{}
+
+\end{document}
