@@ -1,5 +1,7 @@
 # RamenBeamer
 
+> 欢迎大家提建议，一起维护该模板！
+
 东华大学（Donghua University，民间爱称“拉面大学”🍜）非官方学术汇报与答辩 LaTeX Beamer 模板（v1.0，基于 [3000ye/dhuBeamer](https://github.com/3000ye/dhuBeamer) 深度重构与重新设计；LaTeX 主题调用名仍为 `\usetheme{dhuBeamer}`）。
 
 ![样式总览](docs/style-preview.png)
